@@ -1,70 +1,86 @@
-import React, { useState, useEffect, useMemo } from 'react';
-import { 
-  Menu, X, ShoppingCart, Globe, Phone, MapPin, Mail, 
-  ChevronRight, Wrench, Settings, Package, LayoutDashboard,
-  Search, Filter, Plus, Trash2, CheckCircle2, MessageSquare, Lock, LogOut,
-  Image as ImageIcon, UploadCloud, Tag, Box, DollarSign, Home, Pencil, Save
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  BadgeCheck,
+  ChevronRight,
+  Facebook,
+  Globe,
+  Image as ImageIcon,
+  Instagram,
+  Mail,
+  MapPin,
+  Menu,
+  Package,
+  Phone,
+  Search,
+  X
 } from 'lucide-react';
-import { initializeApp } from 'firebase/app';
-import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from 'firebase/auth';
-import { getFirestore, collection, doc, setDoc, deleteDoc, onSnapshot, getDocs } from 'firebase/firestore';
+import {
+  caravanCategories,
+  caravans,
+  partCategories,
+  parts,
+  siteSettings
+} from './data/products';
 
-// --- FIREBASE INITIALIZATION ---
-const firebaseConfig = {
-  apiKey: "AIzaSyBGu-jeMtpBDJTdUsx2_CAaHEJ5UEohZlU",
-  authDomain: "river-2b8f1.firebaseapp.com",
-  projectId: "river-2b8f1",
-  storageBucket: "river-2b8f1.firebasestorage.app",
-  messagingSenderId: "62739098238",
-  appId: "1:62739098238:web:169d757285f654cb43862f",
-  measurementId: "G-VN9D1DW3ZJ"
-};
-
-const app = initializeApp(firebaseConfig);
-const auth = getAuth(app);
-const db = getFirestore(app);
-const appId = import.meta.env.VITE_APP_ID
-  || (typeof __app_id !== 'undefined' ? __app_id : 'river-karavan-app');
-const adminUids = (import.meta.env.VITE_ADMIN_UIDS || '')
-  .split(',')
-  .map((uid) => uid.trim())
-  .filter(Boolean);
-
-const isAdminUser = (authUser) => {
-  if (!authUser) return false;
-  return adminUids.includes(authUser.uid);
-};
-
-// --- MOCK DATA ---
-const initialCaravans = [
-  { id: 1, type: 'Off-road', name: 'Nomad X-Treme', price: 45000, image: 'https://images.unsplash.com/photo-1523987355523-c7b5b0dd90a7?auto=format&fit=crop&q=80&w=800', specs: ['Sleeps 4', 'Solar Equipped', 'Reinforced Chassis'] },
-  { id: 2, type: 'Campervan', name: 'Alpine Sprinter', price: 62000, image: 'https://images.unsplash.com/photo-1563122870-6b0b48a0af09?auto=format&fit=crop&q=80&w=800', specs: ['Sleeps 2', 'Full Kitchen', 'AWD'] },
-];
-
-const initialParts = [
-  { id: 101, category: 'Electrical', name: '200W Monocrystalline Solar Panel', price: 250, image: 'https://images.unsplash.com/photo-1509391366360-2e959784a276?auto=format&fit=crop&q=80&w=400' },
-  { id: 102, category: 'Plumbing', name: '12V Water Pump 3.0 GPM', price: 65, image: 'https://images.unsplash.com/photo-1585834885827-0466487e6fa5?auto=format&fit=crop&q=80&w=400' },
-];
-
-const defaultCaravanCategories = ['Off-road', 'Campervan', 'Trailer'];
-const defaultPartCategories = ['Electrical', 'Plumbing', 'Hardware', 'Interior', 'Exterior'];
-
-const normalizeCategoryId = (value) => value
-  .toLocaleLowerCase('tr')
-  .trim()
-  .replace(/\s+/g, '-')
-  .replace(/[^a-z0-9-_]/g, '')
-  .slice(0, 48);
-
-const getItemImages = (item) => {
-  const images = Array.isArray(item?.images) ? item.images.filter(Boolean) : [];
-  if (images.length > 0) return images;
-  return item?.image ? [item.image] : [];
-};
-
-const formatCaravanPrice = (price) => {
-  const value = Number(price);
-  return value > 0 ? `₺${value.toLocaleString('tr-TR')}` : 'Teklif Alın';
+const dict = {
+  tr: {
+    nav: {
+      home: 'Ana Sayfa',
+      mfg: 'Üretim',
+      catalog: 'Karavanlar',
+      store: 'Yedek Parça',
+      faq: 'SSS',
+      registration: 'Marka Tescil',
+      contact: 'İletişim'
+    },
+    hero: {
+      title: 'River Karavan',
+      sub: 'Kurumsal üretim disipliniyle özel karavan, dönüşüm ve profesyonel yedek parça çözümleri.',
+      cta1: 'Karavanları İncele',
+      cta2: 'Parça Kataloğu'
+    },
+    catalog: {
+      title: 'Karavan Modelleri',
+      subtitle: 'River Karavan model portföyünü teknik öne çıkanlarıyla inceleyin.',
+      filterAll: 'Tüm Tipler',
+      specs: 'Teknik Öne Çıkanlar'
+    },
+    store: {
+      title: 'Yedek Parça Kataloğu',
+      subtitle: 'Karavan üretimi ve servis süreçlerinde kullanılan seçili profesyonel ekipmanlar.',
+      search: 'Ürün ara',
+      categories: 'Kategoriler'
+    }
+  },
+  en: {
+    nav: {
+      home: 'Home',
+      mfg: 'Manufacturing',
+      catalog: 'Caravans',
+      store: 'Parts',
+      faq: 'FAQ',
+      registration: 'Trademark',
+      contact: 'Contact'
+    },
+    hero: {
+      title: 'River Caravan',
+      sub: 'Custom caravan, conversion and professional spare part solutions with a corporate manufacturing discipline.',
+      cta1: 'Explore Caravans',
+      cta2: 'Parts Catalog'
+    },
+    catalog: {
+      title: 'Caravan Models',
+      subtitle: 'Explore the River Caravan model portfolio with technical highlights.',
+      filterAll: 'All Types',
+      specs: 'Technical Highlights'
+    },
+    store: {
+      title: 'Spare Parts Catalog',
+      subtitle: 'Selected professional equipment used in caravan production and service.',
+      search: 'Search products',
+      categories: 'Categories'
+    }
+  }
 };
 
 const upsertMetaTag = (name, content, attr = 'name') => {
@@ -77,1724 +93,751 @@ const upsertMetaTag = (name, content, attr = 'name') => {
   tag.setAttribute('content', content);
 };
 
-const compressImageFile = (file, maxWidth = 760, quality = 0.66) => new Promise((resolve, reject) => {
-  const reader = new FileReader();
-  reader.onerror = reject;
-  reader.onload = (event) => {
-    const img = new window.Image();
-    img.onerror = reject;
-    img.onload = () => {
-      const canvas = document.createElement('canvas');
-      let width = img.width;
-      let height = img.height;
+const normalizePhoneForWhatsApp = (value) => String(value || '').replace(/\D/g, '');
 
-      if (width > maxWidth) {
-        height = Math.round((height * maxWidth) / width);
-        width = maxWidth;
-      }
+const buildWhatsAppLink = (productName) => {
+  const phone = normalizePhoneForWhatsApp(siteSettings.whatsappNumber);
+  const text = encodeURIComponent(siteSettings.quoteTemplate.replaceAll('{urun}', productName || 'River Karavan ürünleri'));
+  return `https://wa.me/${phone}?text=${text}`;
+};
 
-      canvas.width = width;
-      canvas.height = height;
-      const ctx = canvas.getContext('2d');
-      ctx.drawImage(img, 0, 0, width, height);
-      resolve(canvas.toDataURL('image/jpeg', quality));
-    };
-    img.src = event.target.result;
-  };
-  reader.readAsDataURL(file);
-});
+function WhatsAppIcon({ size = 20, className = '' }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      aria-hidden="true"
+      focusable="false"
+      className={className}
+      fill="currentColor"
+    >
+      <path d="M19.05 4.91A9.8 9.8 0 0 0 12.04 2 9.93 9.93 0 0 0 2.1 11.93c0 1.75.46 3.45 1.33 4.95L2 22l5.25-1.38a9.95 9.95 0 0 0 4.79 1.22h.01a9.93 9.93 0 0 0 7-16.93ZM12.05 20.15h-.01a8.25 8.25 0 0 1-4.2-1.15l-.3-.18-3.12.82.83-3.04-.2-.31a8.2 8.2 0 0 1-1.26-4.36 8.26 8.26 0 0 1 8.26-8.25 8.2 8.2 0 0 1 5.84 2.42 8.27 8.27 0 0 1-5.84 14.05Zm4.52-6.18c-.25-.12-1.46-.72-1.69-.8-.22-.09-.39-.13-.55.12-.16.25-.64.8-.78.96-.14.17-.29.19-.54.07-.25-.13-1.04-.39-1.98-1.23a7.39 7.39 0 0 1-1.37-1.7c-.14-.25-.01-.38.11-.5.11-.11.25-.29.37-.43.12-.15.16-.25.25-.42.08-.17.04-.31-.02-.43-.07-.13-.56-1.34-.76-1.83-.2-.48-.4-.41-.55-.42h-.47c-.17 0-.43.06-.65.31-.22.25-.86.84-.86 2.05 0 1.2.88 2.37 1 2.53.12.17 1.73 2.64 4.19 3.7.59.25 1.04.4 1.4.51.58.19 1.12.16 1.54.1.47-.07 1.46-.6 1.66-1.17.21-.58.21-1.08.15-1.18-.07-.1-.23-.16-.48-.28Z" />
+    </svg>
+  );
+}
 
-function CaravanImageGallery({ item, alt }) {
-  const images = getItemImages(item);
+const socialLinks = [
+  {
+    label: 'Instagram',
+    href: 'https://www.instagram.com/riverkaravan',
+    Icon: Instagram
+  },
+  {
+    label: 'Facebook',
+    href: 'https://www.facebook.com/river.karavan',
+    Icon: Facebook
+  }
+];
+
+const imageCandidates = (src, fallbacks = []) => {
+  const candidates = [src, ...fallbacks].filter(Boolean);
+  return [...new Set(candidates.flatMap((candidate) => {
+    try {
+      const decoded = decodeURI(candidate);
+      return decoded === candidate ? [candidate] : [candidate, decoded];
+    } catch {
+      return [candidate];
+    }
+  }))];
+};
+
+function ProductImage({ src, alt, className = 'h-full w-full object-cover', fallbacks = [], loading = 'lazy' }) {
+  const candidates = imageCandidates(src, fallbacks);
   const [activeIndex, setActiveIndex] = useState(0);
 
   useEffect(() => {
     setActiveIndex(0);
-  }, [item?.id, images.length]);
+  }, [candidates.join('|')]);
 
-  const activeImage = images[activeIndex] || images[0];
-
-  if (!activeImage) {
+  if (!candidates.length) {
     return (
-      <div className="w-full h-full flex items-center justify-center text-slate-400">
-        <ImageIcon size={44} />
+      <div className="flex h-full w-full items-center justify-center bg-slate-100 text-slate-400">
+        <ImageIcon size={42} />
+      </div>
+    );
+  }
+
+  if (activeIndex >= candidates.length) {
+    return (
+      <div className="flex h-full w-full items-center justify-center bg-slate-100 text-slate-400">
+        <ImageIcon size={42} />
       </div>
     );
   }
 
   return (
-    <>
-      <img src={activeImage} alt={alt} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
-      {images.length > 1 && (
-        <div className="absolute bottom-3 left-3 right-3 flex gap-2 overflow-x-auto pb-1">
-          {images.map((image, index) => (
-            <button
-              key={`${image.slice(0, 36)}-${index}`}
-              type="button"
-              onClick={() => setActiveIndex(index)}
-              className={`h-12 w-16 shrink-0 overflow-hidden rounded border-2 bg-white shadow-md transition ${activeIndex === index ? 'border-orange-500' : 'border-white/80 opacity-80 hover:opacity-100'}`}
-              aria-label={`${alt} gorsel ${index + 1}`}
-            >
-              <img src={image} alt="" className="h-full w-full object-cover" />
-            </button>
-          ))}
-        </div>
-      )}
-    </>
+    <img
+      src={candidates[activeIndex]}
+      alt={alt}
+      className={className}
+      loading={loading}
+      onError={() => setActiveIndex((index) => index + 1)}
+    />
   );
 }
 
-// --- TRANSLATIONS ---
-const dict = {
-  en: {
-    nav: { home: 'Home', mfg: 'Manufacturing', catalog: 'Caravans', store: 'Parts Store', faq: 'FAQ', registration: 'Trademark', contact: 'Contact' },
-    hero: { title: 'Engineered for Adventure.', sub: 'Premium custom caravan builds & industrial-grade parts.', cta1: 'Explore Caravans', cta2: 'Shop Parts' },
-    mfg: { title: 'Custom Caravan Build & Manufacturing', desc: 'Bridging craftsmanship and modern engineering.', step1: '3D CAD Design', step1Desc: 'Precise 3D modeling for structural integrity.', step2: 'Industrial Fabrication', step2Desc: 'Heavy-duty steel and lightweight composites.', step3: 'Interior Assembly', step3Desc: 'Premium materials and smart systems.' },
-    catalog: { title: 'Caravan Models', filterAll: 'All Types', viewDetails: 'View Details', specs: 'Specifications' },
-    store: { title: 'Caravan Parts Store', search: 'Search parts...', categories: 'Categories', addToCart: 'Add to Cart' },
-    contact: { title: 'Contact & Location', name: 'Name', email: 'Email', message: 'Message...', send: 'Send Inquiry', address: 'Konya, Türkiye' },
-    admin: { 
-      title: 'Management Panel', inventory: 'Inventory', orders: 'Orders', revenue: 'Total Revenue', addProduct: 'Add Product',
-      loginTitle: 'Admin Login', username: 'Username', password: 'Password', enter: 'Login', logout: 'Logout', invalidLogin: 'Invalid credentials!',
-      addCaravan: 'Add New Caravan', addPart: 'Add New Part', nameLabel: 'Name', typeLabel: 'Type', priceLabel: 'Price (TL)', imageLabel: 'Upload Image', specsLabel: 'Specs (comma separated)', categoryLabel: 'Category', delete: 'Delete', save: 'Save Product', actionSuccess: 'Action Successful', cancel: 'Cancel',
-      caravanList: 'Caravan Management', partList: 'Parts Management', loadDefaults: 'Load Default Data', dashboard: 'Dashboard', backToSite: 'Back to Website', noImage: 'No Image Selected'
-    },
-    cart: { title: 'Shopping Cart', empty: 'Your cart is empty', total: 'Total', checkout: 'Proceed to Checkout' },
-    common: { price: 'Price' },
-    faq: {
-      title: 'Frequently Asked Questions',
-      intro: 'Here you can find answers to the most common questions about River Karavan, production processes and delivery.',
-      q1: 'How long does it take to build a caravan?',
-      a1: 'After design approval, the production period for a fully custom caravan is typically 8–12 weeks, depending on the level of customization and current production load.',
-      q2: 'Do you offer homologation, inspection and registration assistance?',
-      a2: 'We guide you in TUV/inspection, registration and traffic procedures in line with current legal requirements. Details may vary depending on the vehicle class.',
-      q3: 'Can I bring my own base vehicle?',
-      a3: 'Yes. You can bring your own panel van or off-road trailer. We inspect the vehicle and then present a technical feasibility report.',
-      q4: 'Is there warranty on the caravan and equipment?',
-      a4: 'We provide warranty on manufacturing and installed equipment within the scope of the contract. Warranty durations vary by product group.',
-      q5: 'Do you ship outside of Konya?',
-      a5: 'Yes. We provide delivery support to all provinces of Türkiye and optionally door-to-door transport with our logistics partners.'
-    }
-  },
-  tr: {
-    nav: { home: 'Ana Sayfa', mfg: 'Üretim', catalog: 'Karavanlar', store: 'Yedek Parça', faq: 'SSS', registration: 'Marka Tescil', contact: 'İletişim' },
-    hero: { title: 'Macera İçin Mühendislik.', sub: 'Özel karavan üretimleri ve endüstriyel sınıf parçalar.', cta1: 'Karavanları İncele', cta2: 'Parça Satın Al' },
-    mfg: { title: 'Özel Karavan Üretimi', desc: 'El işçiliği ile modern mühendisliği bir araya getiriyor.', step1: '3D CAD Tasarım', step1Desc: 'Yapısal bütünlük için hassas 3D modelleme.', step2: 'Endüstriyel İmalat', step2Desc: 'Ağır hizmet çeliği ve hafif kompozitler.', step3: 'İç Montaj', step3Desc: 'Birinci sınıf malzemeler ve akıllı sistemler.' },
-    catalog: { title: 'Karavan Modelleri', filterAll: 'Tüm Tipler', viewDetails: 'Detayları Gör', specs: 'Özellikler' },
-    store: { title: 'Karavan Parça Mağazası', search: 'Parça ara...', categories: 'Kategoriler', addToCart: 'Sepete Ekle' },
-    contact: { title: 'İletişim & Konum', name: 'İsim', email: 'E-posta', message: 'Mesajınız...', send: 'Talep Gönder', address: 'Konya, Türkiye' },
-    admin: { 
-      title: 'Yönetim Paneli', inventory: 'Toplam Ürün', orders: 'Aktif Siparişler', revenue: 'Toplam Ziyaret', addProduct: 'Yeni Ekle',
-      loginTitle: 'River Yönetici Girişi', username: 'Kullanıcı Adı', password: 'Şifre', enter: 'Giriş Yap', logout: 'Çıkış Yap', invalidLogin: 'Hatalı kullanıcı adı veya şifre!',
-      addCaravan: 'Yeni Karavan Ekle', addPart: 'Yeni Parça Ekle', nameLabel: 'Ürün Adı', typeLabel: 'Tipi', priceLabel: 'Fiyat (TL)', imageLabel: 'Görsel Yükle (Zorunlu)', specsLabel: 'Özellikler (Virgülle ayırın)', categoryLabel: 'Kategori', delete: 'Sil', save: 'Ürünü Kaydet', actionSuccess: 'İşlem Başarılı', cancel: 'İptal Et',
-      caravanList: 'Karavan Yönetimi', partList: 'Parça Yönetimi', loadDefaults: 'Test Verilerini Yükle', dashboard: 'Gösterge Paneli', backToSite: 'Siteye Dön', noImage: 'Henüz Görsel Seçilmedi'
-    },
-    cart: { title: 'Alışveriş Sepeti', empty: 'Sepetiniz boş', total: 'Toplam', checkout: 'Ödemeye Geç' },
-    common: { price: 'Fiyat' },
-    faq: {
-      title: 'Sık Sorulan Sorular',
-      intro: 'River Karavan, üretim süreçleri ve teslimatla ilgili en sık sorulan soruların cevaplarını burada bulabilirsiniz.',
-      q1: 'Bir karavanın üretimi ne kadar sürüyor?',
-      a1: 'Tasarımın netleşmesinden sonra, tamamen özel üretim bir karavanın imalat süresi genellikle 8–12 hafta arasındadır. Bu süre, özelleştirme seviyesine ve o anki üretim yoğunluğuna göre değişebilir.',
-      q2: 'Muayene, tescil ve ruhsat işlemlerinde destek veriyor musunuz?',
-      a2: 'Güncel mevzuata uygun şekilde TUV/muayene, tescil ve trafik işlemleri konusunda yönlendirme ve dokümantasyon desteği sağlıyoruz. Detaylar araç sınıfına göre değişebilir.',
-      q3: 'Kendi aracımı getirebilir miyim?',
-      a3: 'Evet. Kendi panelvan veya off-road römorkunuzu getirebilirsiniz. Araç, teknik uygunluk açısından kontrol edilir ve size uygun dönüşüm seçenekleri sunulur.',
-      q4: 'Karavan ve ekipmanlar için garanti var mı?',
-      a4: 'Sözleşme kapsamı dahilinde imalat ve montajını yaptığımız ekipmanlarda garanti desteği sunuyoruz. Garanti süreleri ürün grubuna göre değişiklik gösterebilir.',
-      q5: 'Sadece Konya’ya mı teslimat yapıyorsunuz?',
-      a5: 'Hayır. Türkiye’nin tüm illerine teslimat ve istenirse kapıdan kapıya nakliye çözümleri için lojistik iş ortaklarımızla çalışıyoruz.'
-    }
-  }
-};
+function SectionHeading({ eyebrow, title, subtitle }) {
+  return (
+    <div className="mb-10 max-w-3xl">
+      <p className="mb-3 text-xs font-extrabold uppercase tracking-[0.24em] text-emerald-700">{eyebrow}</p>
+      <h1 className="text-4xl font-extrabold tracking-tight text-slate-950 md:text-5xl">{title}</h1>
+      {subtitle && <p className="mt-4 text-lg leading-8 text-slate-600">{subtitle}</p>}
+    </div>
+  );
+}
+
+function DetailModal({ item, type, onClose }) {
+  const [activeImage, setActiveImage] = useState(0);
+  const images = item?.images?.length ? item.images : [item?.image].filter(Boolean);
+  const isCaravan = type === 'caravan';
+
+  useEffect(() => {
+    setActiveImage(0);
+  }, [item?.id]);
+
+  if (!item) return null;
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-4 backdrop-blur-sm">
+      <div className="flex max-h-[92vh] w-full max-w-6xl flex-col overflow-hidden rounded-xl bg-white shadow-2xl lg:flex-row">
+        <div className="bg-slate-100 p-4 lg:w-3/5">
+          <div className="relative h-[340px] overflow-hidden rounded-lg bg-white md:h-[520px]">
+            <ProductImage src={images[activeImage] || item.image} alt={item.name} className="h-full w-full object-cover" fallbacks={images} />
+            <button
+              type="button"
+              onClick={onClose}
+              className="absolute right-4 top-4 rounded-lg bg-slate-950/85 p-2 text-white transition hover:bg-slate-950"
+              aria-label="Detayı kapat"
+            >
+              <X size={20} />
+            </button>
+          </div>
+          {images.length > 1 && (
+            <div className="mt-4 flex gap-3 overflow-x-auto pb-1">
+              {images.map((image, index) => (
+                <button
+                  key={`${image}-${index}`}
+                  type="button"
+                  onClick={() => setActiveImage(index)}
+                  className={`h-20 w-28 shrink-0 overflow-hidden rounded-lg border-2 bg-white ${activeImage === index ? 'border-emerald-700' : 'border-white hover:border-slate-400'}`}
+                >
+                  <ProductImage src={image} alt="" className="h-full w-full object-cover" fallbacks={images} />
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className="overflow-y-auto p-6 md:p-9 lg:w-2/5">
+          <div className="mb-4 flex flex-wrap items-center gap-2">
+            <span className="rounded-md bg-emerald-50 px-3 py-1.5 text-xs font-extrabold uppercase tracking-wider text-emerald-800">
+              {isCaravan ? item.type : item.category}
+            </span>
+            {!isCaravan && (
+              <span className="rounded-md bg-slate-100 px-3 py-1.5 text-xs font-bold text-slate-600">{item.code}</span>
+            )}
+          </div>
+          <h2 className="text-3xl font-extrabold leading-tight text-slate-950">{item.name}</h2>
+          <p className="mt-4 text-base leading-7 text-slate-600">{isCaravan ? item.tagline : item.summary}</p>
+
+          {isCaravan ? (
+            <div className="mt-7 grid grid-cols-2 gap-3">
+              {[
+                ['Kapasite', item.capacity],
+                ['Teslim', item.delivery],
+                ['Ölçü', item.dimensions],
+                ['Garanti', item.warranty]
+              ].map(([label, value]) => (
+                <div key={label} className="rounded-lg border border-slate-200 bg-slate-50 p-4">
+                  <p className="text-xs font-bold uppercase tracking-wider text-slate-500">{label}</p>
+                  <p className="mt-2 text-sm font-bold text-slate-900">{value}</p>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="mt-7 rounded-lg border border-slate-200 bg-slate-50 p-5">
+              <p className="text-xs font-bold uppercase tracking-wider text-slate-500">Fiyatlandırma</p>
+              <p className="mt-2 text-xl font-extrabold text-slate-950">{item.priceLabel}</p>
+            </div>
+          )}
+
+          <div className="mt-7">
+            <p className="mb-3 text-sm font-extrabold uppercase tracking-wider text-slate-500">Özellikler</p>
+            <div className="flex flex-wrap gap-2">
+              {item.specs.map((spec) => (
+                <span key={spec} className="rounded-md border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700">
+                  {spec}
+                </span>
+              ))}
+            </div>
+          </div>
+
+          <div className="mt-7 space-y-3">
+            {(isCaravan ? item.equipment : item.details).map((detail) => (
+              <div key={detail.label} className="rounded-lg border border-slate-200 p-4">
+                <p className="text-sm font-extrabold text-slate-950">{detail.label}</p>
+                <p className="mt-1 text-sm leading-6 text-slate-600">{detail.value}</p>
+              </div>
+            ))}
+          </div>
+
+          {isCaravan && (
+            <div className="mt-7">
+              <p className="mb-3 text-sm font-extrabold uppercase tracking-wider text-slate-500">Proje Notları</p>
+              <ul className="space-y-2">
+                {item.highlights.map((highlight) => (
+                  <li key={highlight} className="flex gap-3 text-sm leading-6 text-slate-700">
+                    <BadgeCheck className="mt-0.5 h-5 w-5 shrink-0 text-emerald-700" />
+                    <span>{highlight}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          <a
+            href={buildWhatsAppLink(item.name)}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="mt-8 flex w-full items-center justify-center gap-2 rounded-lg bg-slate-950 px-5 py-4 font-extrabold text-white transition hover:bg-slate-800"
+          >
+            <WhatsAppIcon size={20} />
+            Teklif Al
+          </a>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 export default function App() {
   const [currentView, setCurrentView] = useState('home');
   const [lang, setLang] = useState('tr');
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
-  const [toast, setToast] = useState(null);
-
-  // --- ADMIN PANEL STATES ---
-  const [isAdminAuth, setIsAdminAuth] = useState(false);
-  const [loginForm, setLoginForm] = useState({ email: '', pass: '' });
-  const [adminTab, setAdminTab] = useState('dashboard');
-  const [showFormModal, setShowFormModal] = useState(null); // 'caravan' or 'part'
-  const [editingCaravanId, setEditingCaravanId] = useState(null);
-  const [editingPartId, setEditingPartId] = useState(null);
-  const [categoryEditState, setCategoryEditState] = useState({ type: null, id: null, name: '' });
-  const [caravanAdminSearch, setCaravanAdminSearch] = useState('');
-  const [partAdminSearch, setPartAdminSearch] = useState('');
-  
-  const [newCaravan, setNewCaravan] = useState({ name: '', type: 'Off-road', price: '', image: '', images: [], specs: '' });
-  const [newPart, setNewPart] = useState({ name: '', category: 'Electrical', price: '', image: '', images: [] });
-  const [caravanCategories, setCaravanCategories] = useState([]);
-  const [partCategoriesManaged, setPartCategoriesManaged] = useState([]);
-  const [newCaravanCategoryName, setNewCaravanCategoryName] = useState('');
-  const [newPartCategoryName, setNewPartCategoryName] = useState('');
-  const [siteSettings, setSiteSettings] = useState({
-    whatsappNumber: '905395962126',
-    quoteTemplate: 'Merhaba, {urun} icin fiyat teklifi almak istiyorum.'
-  });
-  const [settingsDraft, setSettingsDraft] = useState({
-    whatsappNumber: '905395962126',
-    quoteTemplate: 'Merhaba, {urun} icin fiyat teklifi almak istiyorum.'
-  });
-
-  // --- FIREBASE DATA STATES ---
-  const [caravansList, setCaravansList] = useState([]);
-  const [partsList, setPartsList] = useState([]);
   const [selectedCaravanType, setSelectedCaravanType] = useState('all');
-  const [partSearch, setPartSearch] = useState('');
   const [selectedPartCategory, setSelectedPartCategory] = useState('all');
-  const [selectedPart, setSelectedPart] = useState(null);
-  const [selectedPartImageIndex, setSelectedPartImageIndex] = useState(0);
-  const [resolvedAppId, setResolvedAppId] = useState(appId);
-
-  // 1. Track authentication state
-  useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, (authUser) => {
-      setIsAdminAuth(isAdminUser(authUser));
-    });
-    return () => unsubscribe();
-  }, []);
-
-  useEffect(() => {
-    const detectDataAppId = async () => {
-      const candidates = [...new Set([appId, 'river-karavan-app', firebaseConfig.appId])].filter(Boolean);
-      for (const candidate of candidates) {
-        try {
-          const snap = await getDocs(collection(db, 'artifacts', candidate, 'public', 'data', 'caravans'));
-          if (!snap.empty) {
-            setResolvedAppId(candidate);
-            return;
-          }
-        } catch {
-          // ignore and continue to next candidate
-        }
-      }
-      setResolvedAppId(appId);
-    };
-    detectDataAppId();
-  }, []);
-
-  const dataAppId = resolvedAppId || appId;
-
-  useEffect(() => {
-    const settingsRef = doc(db, 'artifacts', dataAppId, 'public', 'data', 'settings', 'site');
-    const unsubscribeSettings = onSnapshot(settingsRef, (snapshot) => {
-      const data = snapshot.exists() ? snapshot.data() : {};
-      const nextSettings = {
-        whatsappNumber: String(data.whatsappNumber || '905395962126'),
-        quoteTemplate: String(data.quoteTemplate || 'Merhaba, {urun} icin fiyat teklifi almak istiyorum.')
-      };
-      setSiteSettings(nextSettings);
-      setSettingsDraft(nextSettings);
-    });
-    return () => unsubscribeSettings();
-  }, [dataAppId]);
-
-  // 2. Fetch Data from Database Real-time
-  useEffect(() => {
-    const caravansRef = collection(db, 'artifacts', dataAppId, 'public', 'data', 'caravans');
-    const unsubscribeCaravans = onSnapshot(caravansRef, (snapshot) => {
-      if (!snapshot.empty) {
-        const data = snapshot.docs
-          .map(doc => ({ id: doc.id, ...doc.data() }))
-          .sort((a, b) => (Number(a.sortOrder ?? 9999) - Number(b.sortOrder ?? 9999)) || String(a.name || '').localeCompare(String(b.name || ''), 'tr'));
-        setCaravansList(data);
-      } else {
-         setCaravansList([]); 
-      }
-    }, (error) => { console.error("Firebase Snapshot Hatası:", error) }); 
-
-    const partsRef = collection(db, 'artifacts', dataAppId, 'public', 'data', 'parts');
-    const unsubscribeParts = onSnapshot(partsRef, (snapshot) => {
-      if (!snapshot.empty) {
-        const data = snapshot.docs
-          .map(doc => ({ id: doc.id, ...doc.data() }))
-          .sort((a, b) => (Number(a.sortOrder ?? 9999) - Number(b.sortOrder ?? 9999)) || String(a.name || '').localeCompare(String(b.name || ''), 'tr'));
-        setPartsList(data);
-      } else {
-         setPartsList([]); 
-      }
-    }, (error) => { console.error("Firebase Snapshot Hatası:", error) }); 
-
-    const caravanCategoriesRef = collection(db, 'artifacts', dataAppId, 'public', 'data', 'caravanCategories');
-    const unsubscribeCaravanCategories = onSnapshot(caravanCategoriesRef, (snapshot) => {
-      if (!snapshot.empty) {
-        const data = snapshot.docs
-          .map((docItem) => ({ id: docItem.id, ...docItem.data() }))
-          .sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'tr'));
-        setCaravanCategories(data);
-      } else {
-        setCaravanCategories([]);
-      }
-    }, (error) => { console.error("Firebase Snapshot Hatası:", error) });
-
-    const partCategoriesRef = collection(db, 'artifacts', dataAppId, 'public', 'data', 'partCategories');
-    const unsubscribePartCategories = onSnapshot(partCategoriesRef, (snapshot) => {
-      if (!snapshot.empty) {
-        const data = snapshot.docs
-          .map((docItem) => ({ id: docItem.id, ...docItem.data() }))
-          .sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'tr'));
-        setPartCategoriesManaged(data);
-      } else {
-        setPartCategoriesManaged([]);
-      }
-    }, (error) => { console.error("Firebase Snapshot Hatası:", error) });
-
-    return () => {
-      unsubscribeCaravans();
-      unsubscribeParts();
-      unsubscribeCaravanCategories();
-      unsubscribePartCategories();
-    };
-  }, [dataAppId]);
-
-  // URL Check for /adminpanel
-  useEffect(() => {
-    const checkHash = () => {
-      if (window.location.pathname.includes('adminpanel') || window.location.hash.includes('adminpanel')) {
-        setCurrentView('admin');
-      } else if (currentView === 'admin') {
-        setCurrentView('home');
-      }
-    };
-    
-    checkHash();
-    window.addEventListener('hashchange', checkHash);
-    return () => window.removeEventListener('hashchange', checkHash);
-  }, [currentView]);
-
-  const handleLogin = async (e) => {
-    e.preventDefault();
-    if (!adminUids.length) {
-      showToast('Admin UID listesi tanimli degil (VITE_ADMIN_UIDS).');
-      return;
-    }
-    try {
-      const credential = await signInWithEmailAndPassword(auth, loginForm.email.trim(), loginForm.pass);
-      if (!isAdminUser(credential.user)) {
-        await signOut(auth);
-        showToast(t.admin.invalidLogin);
-        return;
-      }
-      setLoginForm({ email: '', pass: '' });
-      showToast(t.admin.actionSuccess);
-    } catch {
-      showToast(t.admin.invalidLogin);
-    }
-  };
-
-  // --- IMAGE UPLOAD & COMPRESSION HANDLER ---
-  const handleImageUpload = async (e, type) => {
-    const files = Array.from(e.target.files || []);
-    if (!files.length) return;
-
-    try {
-      const selectedFiles = type === 'caravan' ? files.slice(0, 8) : files.slice(0, 6);
-      const compressedImages = await Promise.all(
-        selectedFiles.map((file) => compressImageFile(file, type === 'caravan' ? 760 : 800, type === 'caravan' ? 0.66 : 0.7))
-      );
-
-      if (type === 'caravan') {
-        setNewCaravan((prev) => ({ ...prev, image: compressedImages[0], images: compressedImages }));
-      } else {
-        setNewPart((prev) => ({ ...prev, image: compressedImages[0], images: compressedImages }));
-      }
-    } catch (err) {
-      console.error('Image compression error:', err);
-      alert('Gorsel islenemedi. Lutfen farkli bir dosya deneyin.');
-    } finally {
-      e.target.value = '';
-    }
-  };
-
-  const handleAddCaravan = async (e) => {
-    e.preventDefault();
-    if (!isAdminAuth) return;
-    if (!newCaravan.image) { alert("Lütfen bir görsel yükleyin."); return; }
-
-    const caravanImages = getItemImages(newCaravan);
-    const newId = Date.now().toString();
-    const specsArray = newCaravan.specs.split(',').map(s => s.trim()).filter(s => s);
-    const caravanData = { ...newCaravan, id: newId, image: caravanImages[0], images: caravanImages, price: Number(newCaravan.price), specs: specsArray };
-    
-    await setDoc(doc(db, 'artifacts', dataAppId, 'public', 'data', 'caravans', newId), caravanData);
-    setNewCaravan({ name: '', type: caravanTypes[0] || defaultCaravanCategories[0], price: '', image: '', images: [], specs: '' });
-    setShowFormModal(null);
-    showToast(t.admin.actionSuccess);
-  };
-
-  const handleDeleteCaravan = async (id) => {
-    if (!isAdminAuth) return;
-    if(window.confirm("Bu ürünü silmek istediğinize emin misiniz?")) {
-      await deleteDoc(doc(db, 'artifacts', dataAppId, 'public', 'data', 'caravans', id.toString()));
-      showToast(t.admin.actionSuccess);
-    }
-  };
-
-  const handleAddPart = async (e) => {
-    e.preventDefault();
-    if (!isAdminAuth) return;
-    const partImages = getItemImages(newPart);
-    if (!partImages.length) { alert("Lutfen bir gorsel yukleyin."); return; }
-
-    const newId = Date.now().toString();
-    const partData = { ...newPart, id: newId, image: partImages[0], images: partImages, price: Number(newPart.price) };
-    
-    await setDoc(doc(db, 'artifacts', dataAppId, 'public', 'data', 'parts', newId), partData);
-    setNewPart({ name: '', category: partCategories[0] || defaultPartCategories[0], price: '', image: '', images: [] });
-    setShowFormModal(null);
-    showToast(t.admin.actionSuccess);
-  };
-
-  const handleDeletePart = async (id) => {
-    if (!isAdminAuth) return;
-    if(window.confirm("Bu ürünü silmek istediğinize emin misiniz?")) {
-      await deleteDoc(doc(db, 'artifacts', dataAppId, 'public', 'data', 'parts', id.toString()));
-      showToast(t.admin.actionSuccess);
-    }
-  };
-
-  const handleEditCaravan = (caravan) => {
-    const specsValue = Array.isArray(caravan.specs) ? caravan.specs.join(', ') : String(caravan.specs || '');
-    setNewCaravan({
-      name: caravan.name || '',
-      type: caravan.type || caravanTypes[0] || defaultCaravanCategories[0],
-      price: caravan.price ?? '',
-      image: getItemImages(caravan)[0] || '',
-      images: getItemImages(caravan),
-      specs: specsValue
-    });
-    setEditingCaravanId(caravan.id);
-    setShowFormModal('caravan');
-  };
-
-  const handleEditPart = (part) => {
-    setNewPart({
-      name: part.name || '',
-      category: part.category || partCategories[0] || defaultPartCategories[0],
-      price: part.price ?? '',
-      image: getItemImages(part)[0] || '',
-      images: getItemImages(part)
-    });
-    setEditingPartId(part.id);
-    setShowFormModal('part');
-  };
-
-  const handleUpdateCaravan = async (e) => {
-    e.preventDefault();
-    if (!isAdminAuth || !editingCaravanId) return;
-    if (!newCaravan.image) { alert("Lütfen bir görsel yükleyin."); return; }
-
-    const caravanImages = getItemImages(newCaravan);
-    const specsArray = newCaravan.specs.split(',').map(s => s.trim()).filter(s => s);
-    const caravanData = { ...newCaravan, id: editingCaravanId, image: caravanImages[0], images: caravanImages, price: Number(newCaravan.price), specs: specsArray };
-    await setDoc(doc(db, 'artifacts', dataAppId, 'public', 'data', 'caravans', editingCaravanId.toString()), caravanData);
-    setEditingCaravanId(null);
-    setNewCaravan({ name: '', type: caravanTypes[0] || defaultCaravanCategories[0], price: '', image: '', images: [], specs: '' });
-    setShowFormModal(null);
-    showToast('Karavan guncellendi.');
-  };
-
-  const handleUpdatePart = async (e) => {
-    e.preventDefault();
-    if (!isAdminAuth || !editingPartId) return;
-    const partImages = getItemImages(newPart);
-    if (!partImages.length) { alert("Lutfen bir gorsel yukleyin."); return; }
-
-    const partData = { ...newPart, id: editingPartId, image: partImages[0], images: partImages, price: Number(newPart.price) };
-    await setDoc(doc(db, 'artifacts', dataAppId, 'public', 'data', 'parts', editingPartId.toString()), partData);
-    setEditingPartId(null);
-    setNewPart({ name: '', category: partCategories[0] || defaultPartCategories[0], price: '', image: '', images: [] });
-    setShowFormModal(null);
-    showToast('Parca guncellendi.');
-  };
-
-  const handleSeedData = async () => {
-    if (!isAdminAuth) return;
-    initialCaravans.forEach(async (c) => await setDoc(doc(db, 'artifacts', dataAppId, 'public', 'data', 'caravans', c.id.toString()), { ...c, images: getItemImages(c) }));
-    initialParts.forEach(async (p) => await setDoc(doc(db, 'artifacts', dataAppId, 'public', 'data', 'parts', p.id.toString()), p));
-    showToast(t.admin.actionSuccess);
-  };
-
-  const handleAddCategory = async (type) => {
-    if (!isAdminAuth) return;
-    const rawName = type === 'caravan' ? newCaravanCategoryName : newPartCategoryName;
-    const name = rawName.trim();
-    if (!name) return;
-
-    const existingNames = (type === 'caravan' ? caravanCategories : partCategoriesManaged).map((item) => String(item.name || '').toLocaleLowerCase('tr'));
-    if (existingNames.includes(name.toLocaleLowerCase('tr'))) {
-      showToast('Bu kategori zaten mevcut.');
-      return;
-    }
-
-    const categoryId = normalizeCategoryId(name);
-    if (!categoryId) {
-      showToast('Kategori adi gecersiz.');
-      return;
-    }
-
-    const collectionName = type === 'caravan' ? 'caravanCategories' : 'partCategories';
-    await setDoc(doc(db, 'artifacts', dataAppId, 'public', 'data', collectionName, categoryId), { name });
-
-    if (type === 'caravan') setNewCaravanCategoryName('');
-    if (type === 'part') setNewPartCategoryName('');
-    showToast(t.admin.actionSuccess);
-  };
-
-  const handleDeleteCategory = async (type, categoryName, id) => {
-    if (!isAdminAuth) return;
-
-    const inUse = type === 'caravan'
-      ? caravansList.some((item) => item.type === categoryName)
-      : partsList.some((item) => item.category === categoryName);
-
-    if (inUse) {
-      showToast('Bu kategori urunlerde kullanildigi icin silinemez.');
-      return;
-    }
-
-    const collectionName = type === 'caravan' ? 'caravanCategories' : 'partCategories';
-    await deleteDoc(doc(db, 'artifacts', dataAppId, 'public', 'data', collectionName, id));
-    showToast(t.admin.actionSuccess);
-  };
-
-  const startCategoryEdit = (type, item) => {
-    setCategoryEditState({ type, id: item.id, name: item.name || '' });
-  };
-
-  const saveCategoryEdit = async () => {
-    if (!isAdminAuth || !categoryEditState.id || !categoryEditState.type) return;
-    const newName = categoryEditState.name.trim();
-    if (!newName) return;
-
-    const list = categoryEditState.type === 'caravan' ? caravanCategories : partCategoriesManaged;
-    const currentItem = list.find((item) => item.id === categoryEditState.id);
-    if (!currentItem) return;
-    const currentName = String(currentItem.name || '');
-
-    const alreadyExists = list.some((item) => item.id !== categoryEditState.id && String(item.name || '').toLocaleLowerCase('tr') === newName.toLocaleLowerCase('tr'));
-    if (alreadyExists) {
-      showToast('Bu kategori zaten mevcut.');
-      return;
-    }
-
-    const collectionName = categoryEditState.type === 'caravan' ? 'caravanCategories' : 'partCategories';
-    await setDoc(doc(db, 'artifacts', dataAppId, 'public', 'data', collectionName, categoryEditState.id), { name: newName });
-
-    const affectedDocs = categoryEditState.type === 'caravan' ? caravansList : partsList;
-    const fieldName = categoryEditState.type === 'caravan' ? 'type' : 'category';
-    await Promise.all(
-      affectedDocs
-        .filter((item) => item[fieldName] === currentName)
-        .map((item) => setDoc(
-          doc(db, 'artifacts', dataAppId, 'public', 'data', categoryEditState.type === 'caravan' ? 'caravans' : 'parts', item.id.toString()),
-          { ...item, [fieldName]: newName }
-        ))
-    );
-
-    setCategoryEditState({ type: null, id: null, name: '' });
-    showToast('Kategori guncellendi.');
-  };
+  const [partSearch, setPartSearch] = useState('');
+  const [selectedItem, setSelectedItem] = useState(null);
 
   const t = dict[lang];
 
-  const showToast = (msg) => {
-    setToast(msg);
-    setTimeout(() => setToast(null), 3000);
-  };
-
-  const normalizePhoneForWhatsApp = (value) => String(value || '').replace(/\D/g, '');
-  const renderQuoteMessage = (productName) => {
-    const safeName = productName || 'urun';
-    return siteSettings.quoteTemplate.replaceAll('{urun}', safeName);
-  };
-  const buildWhatsAppLink = (productName) => {
-    const phone = normalizePhoneForWhatsApp(siteSettings.whatsappNumber) || '905395962126';
-    const text = encodeURIComponent(renderQuoteMessage(productName));
-    return `https://wa.me/${phone}?text=${text}`;
-  };
-
-  const handleSaveSettings = async () => {
-    if (!isAdminAuth) return;
-    const cleanedNumber = normalizePhoneForWhatsApp(settingsDraft.whatsappNumber);
-    if (!cleanedNumber) {
-      showToast('WhatsApp numarasi gecersiz.');
-      return;
-    }
-    const cleanedTemplate = settingsDraft.quoteTemplate.trim() || 'Merhaba, {urun} icin fiyat teklifi almak istiyorum.';
-    await setDoc(
-      doc(db, 'artifacts', dataAppId, 'public', 'data', 'settings', 'site'),
-      { whatsappNumber: cleanedNumber, quoteTemplate: cleanedTemplate }
-    );
-    showToast('Site ayarlari kaydedildi.');
-  };
-
   const navigate = (view) => {
-    window.location.hash = ''; // Clear hash if navigating inside site
+    window.location.hash = '';
     setCurrentView(view);
     setIsMobileMenuOpen(false);
+    setSelectedItem(null);
     window.scrollTo(0, 0);
   };
 
-  const formImages = showFormModal === 'caravan' ? getItemImages(newCaravan) : getItemImages(newPart);
-  const detectedCaravanTypes = useMemo(
-    () => [...new Set(caravansList.map((item) => item.type).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'tr')),
-    [caravansList]
-  );
-  const managedCaravanTypes = useMemo(
-    () => caravanCategories.map((item) => item.name).filter(Boolean),
-    [caravanCategories]
-  );
-  const caravanTypes = managedCaravanTypes.length ? managedCaravanTypes : (detectedCaravanTypes.length ? detectedCaravanTypes : defaultCaravanCategories);
-  const filteredCaravans = useMemo(
-    () => (selectedCaravanType === 'all'
-      ? caravansList
-      : caravansList.filter((item) => item.type === selectedCaravanType)),
-    [caravansList, selectedCaravanType]
-  );
-  const detectedPartCategories = useMemo(
-    () => [...new Set(partsList.map((item) => item.category).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'tr')),
-    [partsList]
-  );
-  const managedPartCategories = useMemo(
-    () => partCategoriesManaged.map((item) => item.name).filter(Boolean),
-    [partCategoriesManaged]
-  );
-  const partCategories = managedPartCategories.length ? managedPartCategories : (detectedPartCategories.length ? detectedPartCategories : defaultPartCategories);
-  const visibleCaravanCategoryRows = useMemo(
-    () => [...new Set([...detectedCaravanTypes, ...managedCaravanTypes])]
-      .sort((a, b) => a.localeCompare(b, 'tr'))
-      .map((name) => {
-        const managed = caravanCategories.find((item) => item.name === name);
-        return { name, id: managed?.id || null, managed: Boolean(managed) };
-      }),
-    [detectedCaravanTypes, managedCaravanTypes, caravanCategories]
-  );
-  const visiblePartCategoryRows = useMemo(
-    () => [...new Set([...detectedPartCategories, ...managedPartCategories])]
-      .sort((a, b) => a.localeCompare(b, 'tr'))
-      .map((name) => {
-        const managed = partCategoriesManaged.find((item) => item.name === name);
-        return { name, id: managed?.id || null, managed: Boolean(managed) };
-      }),
-    [detectedPartCategories, managedPartCategories, partCategoriesManaged]
-  );
-  useEffect(() => {
-    if (!caravanTypes.length) return;
-    setNewCaravan((prev) => (caravanTypes.includes(prev.type) ? prev : { ...prev, type: caravanTypes[0] }));
-    setSelectedCaravanType((prev) => (prev === 'all' || caravanTypes.includes(prev) ? prev : 'all'));
-  }, [caravanTypes]);
+  const filteredCaravans = useMemo(() => (
+    selectedCaravanType === 'all'
+      ? caravans
+      : caravans.filter((item) => item.type === selectedCaravanType)
+  ), [selectedCaravanType]);
 
-  useEffect(() => {
-    if (!partCategories.length) return;
-    setNewPart((prev) => (partCategories.includes(prev.category) ? prev : { ...prev, category: partCategories[0] }));
-    setSelectedPartCategory((prev) => (prev === 'all' || partCategories.includes(prev) ? prev : 'all'));
-  }, [partCategories]);
   const normalizedPartSearch = partSearch.trim().toLocaleLowerCase('tr');
-  const filteredParts = useMemo(() => partsList.filter((item) => {
+  const filteredParts = useMemo(() => parts.filter((item) => {
     const matchesCategory = selectedPartCategory === 'all' || item.category === selectedPartCategory;
-    const haystack = `${item.name || ''} ${item.category || ''}`.toLocaleLowerCase('tr');
-    const matchesSearch = !normalizedPartSearch || haystack.includes(normalizedPartSearch);
-    return matchesCategory && matchesSearch;
-  }), [partsList, selectedPartCategory, normalizedPartSearch]);
-  const normalizedCaravanAdminSearch = caravanAdminSearch.trim().toLocaleLowerCase('tr');
-  const adminFilteredCaravans = useMemo(() => caravansList.filter((item) => {
-    const haystack = `${item.name || ''} ${item.type || ''}`.toLocaleLowerCase('tr');
-    return !normalizedCaravanAdminSearch || haystack.includes(normalizedCaravanAdminSearch);
-  }), [caravansList, normalizedCaravanAdminSearch]);
-  const normalizedPartAdminSearch = partAdminSearch.trim().toLocaleLowerCase('tr');
-  const adminFilteredParts = useMemo(() => partsList.filter((item) => {
-    const haystack = `${item.name || ''} ${item.category || ''}`.toLocaleLowerCase('tr');
-    return !normalizedPartAdminSearch || haystack.includes(normalizedPartAdminSearch);
-  }), [partsList, normalizedPartAdminSearch]);
-  const isEditingProduct = Boolean(editingCaravanId || editingPartId);
-  const activeProductType = showFormModal === 'caravan' ? 'caravan' : 'part';
-
-  const openPartDetails = (part) => {
-    setSelectedPart(part);
-    setSelectedPartImageIndex(0);
-  };
-  const selectedPartImages = useMemo(() => (selectedPart ? getItemImages(selectedPart) : []), [selectedPart]);
+    const haystack = `${item.name} ${item.category} ${item.code} ${item.summary}`.toLocaleLowerCase('tr');
+    return matchesCategory && (!normalizedPartSearch || haystack.includes(normalizedPartSearch));
+  }), [normalizedPartSearch, selectedPartCategory]);
 
   useEffect(() => {
     const seoByView = {
-      home: {
-        title: 'River Karavan | Özel Karavan Üretimi ve Yedek Parça',
-        description: 'Özel üretim karavan modelleri, karavan yedek parça ve Türkiye geneli sevkiyat çözümleri.'
-      },
-      mfg: {
-        title: 'Karavan Üretimi | River Karavan',
-        description: '3D tasarım, endüstriyel imalat, iç montaj ve kalite kontrol süreçleriyle profesyonel karavan üretimi.'
-      },
-      catalog: {
-        title: 'Karavan Modelleri | River Karavan',
-        description: 'Off-road, campervan ve trailer karavan modellerini teknik özellikleriyle inceleyin.'
-      },
-      store: {
-        title: 'Karavan Yedek Parça Mağazası | River Karavan',
-        description: 'Elektrik, tesisat, iç ve dış donanım dahil karavan yedek parça kategorilerini keşfedin.'
-      },
-      faq: {
-        title: 'SSS | River Karavan',
-        description: 'River Karavan üretim ve teslimat süreçleriyle ilgili sık sorulan sorular ve cevapları.'
-      },
-      registration: {
-        title: 'Marka Tescil | River Karavan',
-        description: 'River Karavan marka tescil görseli.'
-      },
-      contact: {
-        title: 'İletişim | River Karavan',
-        description: 'Karavan üretimi, dönüşüm ve yedek parça talepleri için River Karavan ile iletişime geçin.'
-      },
-      admin: {
-        title: 'Admin Panel | River Karavan',
-        description: 'River Karavan yönetim paneli.'
-      }
+      home: ['River Karavan | Özel Karavan Üretimi ve Yedek Parça', 'Kurumsal karavan üretimi, dönüşüm projeleri ve profesyonel ürün kataloğu.'],
+      mfg: ['Karavan Üretimi | River Karavan', '3D tasarım, endüstriyel imalat, iç montaj ve kalite kontrol süreçleriyle profesyonel karavan üretimi.'],
+      catalog: ['Karavan Modelleri | River Karavan', 'River Karavan özel üretim modellerini teknik detayları ve proje özellikleriyle inceleyin.'],
+      store: ['Yedek Parça Kataloğu | River Karavan', 'Elektrik, tesisat, iç donanım, dış donanım ve güvenlik ürünlerinden oluşan profesyonel parça kataloğu.'],
+      faq: ['SSS | River Karavan', 'River Karavan üretim ve teslimat süreçleriyle ilgili sık sorulan sorular.'],
+      registration: ['Marka Tescil | River Karavan', 'River Karavan marka tescil belgesi.'],
+      contact: ['İletişim | River Karavan', 'Karavan üretimi, dönüşüm ve yedek parça talepleri için River Karavan iletişim bilgileri.']
     };
 
-    const activeSeo = seoByView[currentView] || seoByView.home;
-    const dynamicTitle = selectedPart?.name
-      ? `${selectedPart.name} | Karavan Yedek Parça | River Karavan`
-      : activeSeo.title;
-    const dynamicDescription = selectedPart?.name
-      ? `${selectedPart.name} ürünü, karavan yedek parça kategorisinde River Karavan mağazasında yer almaktadır.`
-      : activeSeo.description;
+    const [title, description] = seoByView[currentView] || seoByView.home;
+    const activeProduct = selectedItem?.item;
+    document.title = activeProduct ? `${activeProduct.name} | River Karavan` : title;
+    upsertMetaTag('description', activeProduct?.summary || activeProduct?.tagline || description);
+    upsertMetaTag('og:title', activeProduct ? `${activeProduct.name} | River Karavan` : title, 'property');
+    upsertMetaTag('og:description', activeProduct?.summary || activeProduct?.tagline || description, 'property');
+  }, [currentView, selectedItem]);
 
-    document.title = dynamicTitle;
-    upsertMetaTag('description', dynamicDescription);
-    upsertMetaTag('og:title', dynamicTitle, 'property');
-    upsertMetaTag('og:description', dynamicDescription, 'property');
-    upsertMetaTag('twitter:title', dynamicTitle);
-    upsertMetaTag('twitter:description', dynamicDescription);
-  }, [currentView, selectedPart]);
+  const navItems = [
+    ['home', t.nav.home],
+    ['mfg', t.nav.mfg],
+    ['catalog', t.nav.catalog],
+    ['store', t.nav.store],
+    ['faq', t.nav.faq],
+    ['registration', t.nav.registration],
+    ['contact', t.nav.contact]
+  ];
 
-  // --- ADMIN PANEL FULLSCREEN RENDER ---
-  if (currentView === 'admin') {
-    return (
-      <div className="min-h-screen bg-slate-100 font-sans flex flex-col md:flex-row relative">
-        {toast && (
-          <div className="fixed top-6 right-4 z-50 bg-slate-900 text-white px-6 py-3 rounded shadow-xl flex items-center gap-2">
-            <CheckCircle2 size={20} className="text-emerald-400" /> <span className="font-medium">{toast}</span>
-          </div>
-        )}
-        
-        {!isAdminAuth ? (
-          <div className="flex-1 flex items-center justify-center bg-slate-900 px-4">
-             <div className="max-w-md w-full bg-white p-8 rounded-2xl shadow-2xl border border-slate-200">
-                <div className="flex justify-center mb-6">
-                  <div className="bg-orange-100 p-4 rounded-full"><Lock className="text-orange-600 h-8 w-8" /></div>
-                </div>
-                <h2 className="text-2xl font-extrabold text-center text-slate-900 mb-6">{t.admin.loginTitle}</h2>
-                <form onSubmit={handleLogin} className="space-y-5">
-                  <div>
-                    <label className="block text-sm font-bold text-slate-700 mb-1">Email</label>
-                    <input type="email" required value={loginForm.email} onChange={(e) => setLoginForm({...loginForm, email: e.target.value})} className="w-full px-4 py-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-500 outline-none" />
-                  </div>
-                  <div>
-                    <label className="block text-sm font-bold text-slate-700 mb-1">{t.admin.password}</label>
-                    <input type="password" required value={loginForm.pass} onChange={(e) => setLoginForm({...loginForm, pass: e.target.value})} className="w-full px-4 py-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-500 outline-none" />
-                  </div>
-                  <button type="submit" className="w-full bg-slate-900 hover:bg-slate-800 text-white font-bold py-3.5 rounded-lg transition-colors shadow-md mt-4">
-                    {t.admin.enter}
-                  </button>
-                  <button type="button" onClick={() => navigate('home')} className="w-full text-center text-slate-500 hover:text-slate-900 font-semibold text-sm mt-4">
-                    &larr; {t.admin.backToSite}
-                  </button>
-                </form>
-             </div>
-          </div>
-        ) : (
-          <>
-            {/* Sidebar */}
-            <aside className="w-full md:w-64 bg-slate-900 text-slate-300 flex flex-col shadow-2xl z-20">
-              <div className="p-6 flex items-center gap-3 border-b border-slate-800">
-                <Wrench className="h-8 w-8 text-orange-500" />
-                <span className="text-xl font-extrabold text-white tracking-tight uppercase">River<span className="text-emerald-500">Admin</span></span>
-              </div>
-              <div className="flex-1 py-6 px-4 space-y-2">
-                <button onClick={() => setAdminTab('dashboard')} className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg font-bold transition-all ${adminTab === 'dashboard' ? 'bg-orange-600 text-white' : 'hover:bg-slate-800 hover:text-white'}`}>
-                  <LayoutDashboard size={20} /> {t.admin.dashboard}
-                </button>
-                <button onClick={() => setAdminTab('caravans')} className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg font-bold transition-all ${adminTab === 'caravans' ? 'bg-emerald-600 text-white' : 'hover:bg-slate-800 hover:text-white'}`}>
-                  <Box size={20} /> {t.admin.caravanList}
-                </button>
-                <button onClick={() => setAdminTab('parts')} className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg font-bold transition-all ${adminTab === 'parts' ? 'bg-blue-600 text-white' : 'hover:bg-slate-800 hover:text-white'}`}>
-                  <Tag size={20} /> {t.admin.partList}
-                </button>
-                <button onClick={() => setAdminTab('categories')} className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg font-bold transition-all ${adminTab === 'categories' ? 'bg-violet-600 text-white' : 'hover:bg-slate-800 hover:text-white'}`}>
-                  <Filter size={20} /> Kategori Yönetimi
-                </button>
-                <button onClick={() => setAdminTab('settings')} className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg font-bold transition-all ${adminTab === 'settings' ? 'bg-amber-600 text-white' : 'hover:bg-slate-800 hover:text-white'}`}>
-                  <Settings size={20} /> Site Ayarlari
-                </button>
-              </div>
-              <div className="p-4 border-t border-slate-800 space-y-2">
-                 <button onClick={() => navigate('home')} className="w-full flex items-center gap-3 px-4 py-2 text-sm rounded-lg hover:bg-slate-800 transition">
-                  <Home size={16} /> {t.admin.backToSite}
-                </button>
-                <button onClick={() => signOut(auth)} className="w-full flex items-center gap-3 px-4 py-2 text-sm rounded-lg hover:bg-red-900/50 text-red-400 transition">
-                  <LogOut size={16} /> {t.admin.logout}
-                </button>
-              </div>
-            </aside>
-
-            {/* Main Content */}
-            <main className="flex-1 overflow-y-auto p-6 md:p-10">
-              <div className="flex justify-between items-center mb-10">
-                <h1 className="text-3xl font-extrabold text-slate-900">
-                  {adminTab === 'dashboard'
-                    ? t.admin.dashboard
-                    : adminTab === 'caravans'
-                      ? t.admin.caravanList
-                      : adminTab === 'parts'
-                        ? t.admin.partList
-                        : adminTab === 'categories'
-                          ? 'Kategori Yönetimi'
-                          : 'Site Ayarlari'}
-                </h1>
-                {caravansList.length === 0 && partsList.length === 0 && adminTab === 'dashboard' && (
-                  <button onClick={handleSeedData} className="bg-slate-800 hover:bg-slate-700 text-white px-4 py-2 rounded font-bold shadow transition text-sm">
-                    {t.admin.loadDefaults}
-                  </button>
-                )}
-              </div>
-
-              {/* Dashboard Tab */}
-              {adminTab === 'dashboard' && (
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                  <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 flex items-center gap-4">
-                    <div className="bg-emerald-100 p-4 rounded-xl text-emerald-600"><Box size={28} /></div>
-                    <div><p className="text-slate-500 font-bold text-sm uppercase">Kayıtlı Karavan</p><p className="text-3xl font-extrabold text-slate-900">{caravansList.length}</p></div>
-                  </div>
-                  <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 flex items-center gap-4">
-                    <div className="bg-blue-100 p-4 rounded-xl text-blue-600"><Tag size={28} /></div>
-                    <div><p className="text-slate-500 font-bold text-sm uppercase">Yedek Parça</p><p className="text-3xl font-extrabold text-slate-900">{partsList.length}</p></div>
-                  </div>
-                  <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 flex items-center gap-4">
-                    <div className="bg-orange-100 p-4 rounded-xl text-orange-600"><ShoppingCart size={28} /></div>
-                    <div><p className="text-slate-500 font-bold text-sm uppercase">Sistem Durumu</p><p className="text-xl font-extrabold text-emerald-600">Aktif & Bulutta</p></div>
-                  </div>
-                </div>
-              )}
-
-              {/* Caravans Tab */}
-              {adminTab === 'caravans' && (
-                <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
-                  <div className="p-4 border-b border-slate-200 bg-slate-50 flex justify-between items-center">
-                    <h2 className="font-bold text-slate-800">Tüm Karavan Modelleri</h2>
-                    <button onClick={() => { setEditingCaravanId(null); setEditingPartId(null); setShowFormModal('caravan'); }} className="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-lg font-bold flex items-center gap-2 transition shadow-md">
-                      <Plus size={18} /> {t.admin.addProduct}
-                    </button>
-                  </div>
-                  <div className="p-4 border-b border-slate-100 bg-white">
-                    <div className="relative max-w-md">
-                      <input type="text" value={caravanAdminSearch} onChange={(e) => setCaravanAdminSearch(e.target.value)} placeholder="Karavan ara (ad/tip)" className="w-full pl-10 pr-4 py-2.5 border border-slate-300 rounded-lg outline-none focus:border-emerald-500" />
-                      <Search className="absolute left-3 top-3 text-slate-400" size={16} />
-                    </div>
-                  </div>
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-left">
-                      <thead className="bg-slate-100 text-slate-600 text-xs uppercase font-bold">
-                        <tr><th className="p-4">Görsel</th><th className="p-4">Adı</th><th className="p-4">Tip</th><th className="p-4">Fiyat</th><th className="p-4 text-right">İşlem</th></tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-100">
-                        {adminFilteredCaravans.map(c => {
-                          const cImages = getItemImages(c);
-                          return (
-                          <tr key={c.id} className="hover:bg-slate-50 transition">
-                            <td className="p-4">
-                              <div className="relative w-16 h-12">
-                                <img src={cImages[0] || c.image} alt={c.name} className="w-16 h-12 object-cover rounded shadow-sm border" />
-                                {cImages.length > 1 && <span className="absolute -top-2 -right-2 bg-orange-600 text-white text-[10px] font-bold rounded-full px-1.5 py-0.5 shadow">+{cImages.length - 1}</span>}
-                              </div>
-                            </td>
-                            <td className="p-4 font-bold text-slate-900">{c.name}</td>
-                            <td className="p-4"><span className="bg-slate-200 text-slate-700 px-2 py-1 rounded text-xs font-bold">{c.type}</span></td>
-                            <td className="p-4 font-bold text-emerald-600">{formatCaravanPrice(c.price)}</td>
-                            <td className="p-4 text-right">
-                              <button onClick={() => handleEditCaravan(c)} className="text-slate-700 hover:bg-slate-100 p-2 rounded transition mr-1"><Pencil size={18}/></button>
-                              <button onClick={() => handleDeleteCaravan(c.id)} className="text-red-500 hover:bg-red-50 p-2 rounded transition"><Trash2 size={20}/></button>
-                            </td>
-                          </tr>
-                        )})}
-                        {adminFilteredCaravans.length === 0 && (<tr><td colSpan="5" className="p-8 text-center text-slate-500">Aramaya uygun karavan bulunamadi.</td></tr>)}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-              )}
-
-              {/* Parts Tab */}
-              {adminTab === 'parts' && (
-                <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
-                  <div className="p-4 border-b border-slate-200 bg-slate-50 flex justify-between items-center">
-                    <h2 className="font-bold text-slate-800">Tüm Yedek Parçalar</h2>
-                    <button onClick={() => { setEditingCaravanId(null); setEditingPartId(null); setShowFormModal('part'); }} className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg font-bold flex items-center gap-2 transition shadow-md">
-                      <Plus size={18} /> {t.admin.addProduct}
-                    </button>
-                  </div>
-                  <div className="p-4 border-b border-slate-100 bg-white">
-                    <div className="relative max-w-md">
-                      <input type="text" value={partAdminSearch} onChange={(e) => setPartAdminSearch(e.target.value)} placeholder="Parca ara (ad/kategori)" className="w-full pl-10 pr-4 py-2.5 border border-slate-300 rounded-lg outline-none focus:border-blue-500" />
-                      <Search className="absolute left-3 top-3 text-slate-400" size={16} />
-                    </div>
-                  </div>
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-left">
-                      <thead className="bg-slate-100 text-slate-600 text-xs uppercase font-bold">
-                        <tr><th className="p-4">Görsel</th><th className="p-4">Adı</th><th className="p-4">Kategori</th><th className="p-4">Fiyat</th><th className="p-4 text-right">İşlem</th></tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-100">
-                        {adminFilteredParts.map(p => {
-                          const pImages = getItemImages(p);
-                          return (
-                          <tr key={p.id} className="hover:bg-slate-50 transition">
-                            <td className="p-4">
-                              <div className="relative w-12 h-12">
-                                <img src={pImages[0] || p.image} alt={p.name} className="w-12 h-12 object-cover rounded shadow-sm border" />
-                                {pImages.length > 1 && <span className="absolute -top-2 -right-2 bg-blue-600 text-white text-[10px] font-bold rounded-full px-1.5 py-0.5 shadow">+{pImages.length - 1}</span>}
-                              </div>
-                            </td>
-                            <td className="p-4 font-bold text-slate-900">{p.name}</td>
-                            <td className="p-4"><span className="bg-slate-200 text-slate-700 px-2 py-1 rounded text-xs font-bold">{p.category}</span></td>
-                            <td className="p-4 font-bold text-emerald-600">{formatCaravanPrice(p.price)}</td>
-                            <td className="p-4 text-right">
-                              <button onClick={() => handleEditPart(p)} className="text-slate-700 hover:bg-slate-100 p-2 rounded transition mr-1"><Pencil size={18}/></button>
-                              <button onClick={() => handleDeletePart(p.id)} className="text-red-500 hover:bg-red-50 p-2 rounded transition"><Trash2 size={20}/></button>
-                            </td>
-                          </tr>
-                        )})}
-                        {adminFilteredParts.length === 0 && (<tr><td colSpan="5" className="p-8 text-center text-slate-500">Aramaya uygun parca bulunamadi.</td></tr>)}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-              )}
-
-              {adminTab === 'categories' && (
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                  <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
-                    <div className="p-4 border-b border-slate-200 bg-slate-50">
-                      <h2 className="font-bold text-slate-800">Karavan Kategorileri</h2>
-                    </div>
-                    <div className="p-4 border-b border-slate-100 flex gap-2">
-                      <input
-                        type="text"
-                        value={newCaravanCategoryName}
-                        onChange={(e) => setNewCaravanCategoryName(e.target.value)}
-                        placeholder="Yeni karavan kategorisi"
-                        className="flex-1 px-4 py-2.5 border border-slate-300 rounded-lg outline-none focus:border-emerald-500"
-                      />
-                      <button type="button" onClick={() => handleAddCategory('caravan')} className="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2.5 rounded-lg font-bold">
-                        Ekle
-                      </button>
-                    </div>
-                    <div className="p-2">
-                      {visibleCaravanCategoryRows.length ? visibleCaravanCategoryRows.map((item) => (
-                        <div key={`caravan-${item.id || item.name}`} className="flex items-center justify-between p-3 rounded-lg hover:bg-slate-50">
-                          {categoryEditState.type === 'caravan' && categoryEditState.id === item.id ? (
-                            <input value={categoryEditState.name} onChange={(e) => setCategoryEditState((prev) => ({ ...prev, name: e.target.value }))} className="flex-1 px-3 py-2 border border-slate-300 rounded-lg mr-2" />
-                          ) : (
-                            <div className="flex items-center gap-2">
-                              <span className="font-semibold text-slate-800">{item.name}</span>
-                              {!item.managed && <span className="text-[11px] bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full">aktif</span>}
-                            </div>
-                          )}
-                          <div className="flex items-center gap-1">
-                            {item.managed && categoryEditState.type === 'caravan' && categoryEditState.id === item.id ? (
-                              <>
-                                <button type="button" onClick={saveCategoryEdit} className="text-emerald-600 hover:bg-emerald-50 p-2 rounded transition"><Save size={16} /></button>
-                                <button type="button" onClick={() => setCategoryEditState({ type: null, id: null, name: '' })} className="text-slate-600 hover:bg-slate-100 p-2 rounded transition"><X size={16} /></button>
-                              </>
-                            ) : item.managed ? (
-                              <button type="button" onClick={() => startCategoryEdit('caravan', item)} className="text-slate-700 hover:bg-slate-100 p-2 rounded transition"><Pencil size={16} /></button>
-                            ) : (
-                              <button type="button" onClick={() => { setNewCaravanCategoryName(item.name); handleAddCategory('caravan'); }} className="text-emerald-700 hover:bg-emerald-50 px-2 py-1 rounded text-xs font-bold">Kayda Al</button>
-                            )}
-                            {item.managed && (
-                              <button type="button" onClick={() => handleDeleteCategory('caravan', item.name, item.id)} className="text-red-500 hover:bg-red-50 p-2 rounded transition">
-                                <Trash2 size={18} />
-                              </button>
-                            )}
-                          </div>
-                        </div>
-                      )) : (
-                        <p className="p-4 text-sm text-slate-500">Kayitli kategori yok. Urunlerden algilanan tipler kullaniliyor.</p>
-                      )}
-                    </div>
-                  </div>
-
-                  <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
-                    <div className="p-4 border-b border-slate-200 bg-slate-50">
-                      <h2 className="font-bold text-slate-800">Parça Kategorileri</h2>
-                    </div>
-                    <div className="p-4 border-b border-slate-100 flex gap-2">
-                      <input
-                        type="text"
-                        value={newPartCategoryName}
-                        onChange={(e) => setNewPartCategoryName(e.target.value)}
-                        placeholder="Yeni parca kategorisi"
-                        className="flex-1 px-4 py-2.5 border border-slate-300 rounded-lg outline-none focus:border-blue-500"
-                      />
-                      <button type="button" onClick={() => handleAddCategory('part')} className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2.5 rounded-lg font-bold">
-                        Ekle
-                      </button>
-                    </div>
-                    <div className="p-2">
-                      {visiblePartCategoryRows.length ? visiblePartCategoryRows.map((item) => (
-                        <div key={`part-${item.id || item.name}`} className="flex items-center justify-between p-3 rounded-lg hover:bg-slate-50">
-                          {categoryEditState.type === 'part' && categoryEditState.id === item.id ? (
-                            <input value={categoryEditState.name} onChange={(e) => setCategoryEditState((prev) => ({ ...prev, name: e.target.value }))} className="flex-1 px-3 py-2 border border-slate-300 rounded-lg mr-2" />
-                          ) : (
-                            <div className="flex items-center gap-2">
-                              <span className="font-semibold text-slate-800">{item.name}</span>
-                              {!item.managed && <span className="text-[11px] bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full">aktif</span>}
-                            </div>
-                          )}
-                          <div className="flex items-center gap-1">
-                            {item.managed && categoryEditState.type === 'part' && categoryEditState.id === item.id ? (
-                              <>
-                                <button type="button" onClick={saveCategoryEdit} className="text-emerald-600 hover:bg-emerald-50 p-2 rounded transition"><Save size={16} /></button>
-                                <button type="button" onClick={() => setCategoryEditState({ type: null, id: null, name: '' })} className="text-slate-600 hover:bg-slate-100 p-2 rounded transition"><X size={16} /></button>
-                              </>
-                            ) : item.managed ? (
-                              <button type="button" onClick={() => startCategoryEdit('part', item)} className="text-slate-700 hover:bg-slate-100 p-2 rounded transition"><Pencil size={16} /></button>
-                            ) : (
-                              <button type="button" onClick={() => { setNewPartCategoryName(item.name); handleAddCategory('part'); }} className="text-emerald-700 hover:bg-emerald-50 px-2 py-1 rounded text-xs font-bold">Kayda Al</button>
-                            )}
-                            {item.managed && (
-                              <button type="button" onClick={() => handleDeleteCategory('part', item.name, item.id)} className="text-red-500 hover:bg-red-50 p-2 rounded transition">
-                                <Trash2 size={18} />
-                              </button>
-                            )}
-                          </div>
-                        </div>
-                      )) : (
-                        <p className="p-4 text-sm text-slate-500">Kayitli kategori yok. Urunlerden algilanan kategoriler kullaniliyor.</p>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {adminTab === 'settings' && (
-                <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 md:p-8 max-w-3xl">
-                  <h2 className="text-2xl font-bold text-slate-900 mb-2">Teklif Akisi Ayarlari</h2>
-                  <p className="text-slate-500 mb-6">
-                    Bu alandaki bilgiler, sitedeki tum "Teklif Al" butonlarinda kullanilir.
-                  </p>
-                  <div className="space-y-5">
-                    <div>
-                      <label className="block text-sm font-bold text-slate-700 mb-2">WhatsApp Numarasi</label>
-                      <input
-                        type="text"
-                        value={settingsDraft.whatsappNumber}
-                        onChange={(e) => setSettingsDraft((prev) => ({ ...prev, whatsappNumber: e.target.value }))}
-                        placeholder="Ornek: 905395962126"
-                        className="w-full px-4 py-3 border border-slate-300 rounded-lg outline-none focus:border-amber-500"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-sm font-bold text-slate-700 mb-2">Teklif Mesaj Sablonu</label>
-                      <textarea
-                        rows="4"
-                        value={settingsDraft.quoteTemplate}
-                        onChange={(e) => setSettingsDraft((prev) => ({ ...prev, quoteTemplate: e.target.value }))}
-                        className="w-full px-4 py-3 border border-slate-300 rounded-lg outline-none focus:border-amber-500"
-                      />
-                      <p className="text-xs text-slate-500 mt-2">
-                        Urun adini otomatik eklemek icin <code>{'{urun}'}</code> ifadesini kullanin.
-                      </p>
-                    </div>
-                    <div className="bg-slate-50 border border-slate-200 rounded-lg p-4">
-                      <p className="text-xs font-bold text-slate-500 mb-1">Onizleme</p>
-                      <p className="text-sm text-slate-700">{(settingsDraft.quoteTemplate || '').replaceAll('{urun}', 'Ornek Urun')}</p>
-                    </div>
-                    <div className="flex justify-end">
-                      <button
-                        type="button"
-                        onClick={handleSaveSettings}
-                        className="bg-amber-600 hover:bg-amber-700 text-white font-bold px-6 py-3 rounded-lg shadow"
-                      >
-                        Ayarlari Kaydet
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {/* Add Product Modal */}
-              {showFormModal && (
-                <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-                  <div className="bg-white rounded-2xl shadow-2xl w-full max-w-2xl overflow-hidden flex flex-col max-h-[90vh]">
-                    <div className="p-6 border-b border-slate-200 flex justify-between items-center bg-slate-50">
-                      <h2 className="text-xl font-bold text-slate-900">
-                        {showFormModal === 'caravan'
-                          ? (editingCaravanId ? 'Karavan Duzenle' : t.admin.addCaravan)
-                          : (editingPartId ? 'Parca Duzenle' : t.admin.addPart)}
-                      </h2>
-                      <button onClick={() => { setShowFormModal(null); setEditingCaravanId(null); setEditingPartId(null); }} className="text-slate-500 hover:text-red-500"><X size={24} /></button>
-                    </div>
-                    
-                    <div className="p-6 overflow-y-auto">
-                      <form id="addProductForm" onSubmit={showFormModal === 'caravan' ? (editingCaravanId ? handleUpdateCaravan : handleAddCaravan) : (editingPartId ? handleUpdatePart : handleAddPart)} className="space-y-5">
-                        
-                        {/* Image Upload Area */}
-                        <div className="mb-6">
-                          <label className="block text-sm font-bold text-slate-700 mb-2">{t.admin.imageLabel}</label>
-                          <div className="flex items-center gap-6">
-                            <label className="flex-1 border-2 border-dashed border-slate-300 rounded-xl p-8 hover:bg-slate-50 hover:border-emerald-500 transition cursor-pointer text-center group">
-                               <UploadCloud size={40} className="mx-auto text-slate-400 group-hover:text-emerald-500 mb-2" />
-                               <span className="text-sm font-bold text-slate-600 group-hover:text-emerald-600">Bilgisayardan Seç</span>
-                               <input type="file" accept="image/*" multiple className="hidden" onChange={(e) => handleImageUpload(e, showFormModal)} />
-                               <span className="block text-xs text-slate-400 mt-1">{showFormModal === 'caravan' ? 'En fazla 8 gorsel' : 'En fazla 6 gorsel'}</span>
-                            </label>
-                            <div className="w-48 min-h-32 bg-slate-100 rounded-xl border border-slate-200 flex items-center justify-center overflow-hidden shrink-0 p-2">
-                               {formImages.length ? (
-                                  <div className="grid grid-cols-2 gap-2 w-full">
-                                    {formImages.slice(0, 4).map((image, index) => (
-                                      <div key={`${image.slice(0, 36)}-${index}`} className="relative h-14 overflow-hidden rounded-lg border border-slate-200 bg-white">
-                                        <img src={image} alt="Preview" className="w-full h-full object-cover" />
-                                        {index === 3 && formImages.length > 4 && <div className="absolute inset-0 bg-slate-900/70 text-white flex items-center justify-center text-xs font-bold">+{formImages.length - 4}</div>}
-                                      </div>
-                                    ))}
-                                  </div>
-                               ) : (
-                                  <div className="text-center text-slate-400 text-xs"><ImageIcon size={24} className="mx-auto mb-1 opacity-50"/>{t.admin.noImage}</div>
-                               )}
-                            </div>
-                          </div>
-                        </div>
-
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                           <div>
-                              <label className="block text-sm font-bold text-slate-700 mb-1">{t.admin.nameLabel}</label>
-                              <input type="text" required value={showFormModal === 'caravan' ? newCaravan.name : newPart.name} onChange={e => showFormModal === 'caravan' ? setNewCaravan({...newCaravan, name: e.target.value}) : setNewPart({...newPart, name: e.target.value})} className="w-full px-4 py-3 border border-slate-300 rounded-lg outline-none focus:border-emerald-500" />
-                           </div>
-                           <div>
-                              <label className="block text-sm font-bold text-slate-700 mb-1">{t.admin.priceLabel}</label>
-                              <input type="number" required value={showFormModal === 'caravan' ? newCaravan.price : newPart.price} onChange={e => showFormModal === 'caravan' ? setNewCaravan({...newCaravan, price: e.target.value}) : setNewPart({...newPart, price: e.target.value})} className="w-full px-4 py-3 border border-slate-300 rounded-lg outline-none focus:border-emerald-500" />
-                           </div>
-                           
-                           {showFormModal === 'caravan' ? (
-                             <>
-                               <div>
-                                  <label className="block text-sm font-bold text-slate-700 mb-1">{t.admin.typeLabel}</label>
-                                  <select value={newCaravan.type} onChange={e => setNewCaravan({...newCaravan, type: e.target.value})} className="w-full px-4 py-3 border border-slate-300 rounded-lg outline-none focus:border-emerald-500 bg-white">
-                                    {caravanTypes.map((typeOption) => (
-                                      <option key={typeOption} value={typeOption}>{typeOption}</option>
-                                    ))}
-                                  </select>
-                               </div>
-                               <div className="md:col-span-2">
-                                  <label className="block text-sm font-bold text-slate-700 mb-1">{t.admin.specsLabel}</label>
-                                  <input type="text" placeholder="Örn: Güneş Paneli, 2 Kişilik, 4x4" required value={newCaravan.specs} onChange={e => setNewCaravan({...newCaravan, specs: e.target.value})} className="w-full px-4 py-3 border border-slate-300 rounded-lg outline-none focus:border-emerald-500" />
-                               </div>
-                             </>
-                           ) : (
-                             <div>
-                                <label className="block text-sm font-bold text-slate-700 mb-1">{t.admin.categoryLabel}</label>
-                                <select value={newPart.category} onChange={e => setNewPart({...newPart, category: e.target.value})} className="w-full px-4 py-3 border border-slate-300 rounded-lg outline-none focus:border-emerald-500 bg-white">
-                                  {partCategories.map((categoryOption) => (
-                                    <option key={categoryOption} value={categoryOption}>{categoryOption}</option>
-                                  ))}
-                                </select>
-                             </div>
-                           )}
-                        </div>
-                      </form>
-                    </div>
-
-                    <div className="p-6 border-t border-slate-200 bg-slate-50 flex justify-end gap-3">
-                       <button onClick={() => { setShowFormModal(null); setEditingCaravanId(null); setEditingPartId(null); }} className="px-6 py-3 font-bold text-slate-600 hover:bg-slate-200 rounded-lg transition">{t.admin.cancel}</button>
-                       <button type="submit" form="addProductForm" className="px-6 py-3 bg-slate-900 hover:bg-slate-800 text-white font-bold rounded-lg shadow-lg transition">{isEditingProduct && activeProductType === 'caravan' && editingCaravanId ? 'Degisiklikleri Kaydet' : isEditingProduct && activeProductType === 'part' && editingPartId ? 'Degisiklikleri Kaydet' : t.admin.save}</button>
-                    </div>
-                  </div>
-                </div>
-              )}
-            </main>
-          </>
-        )}
-      </div>
-    );
-  }
-
-  // --- PUBLIC LAYOUT RENDER ---
   return (
-    <div className="min-h-screen bg-slate-50 font-sans text-slate-900 flex flex-col">
-      {toast && (
-        <div className="fixed top-20 right-4 z-50 bg-slate-900 text-white px-6 py-3 rounded shadow-xl flex items-center gap-2 animate-bounce">
-          <CheckCircle2 size={20} className="text-emerald-400" /> <span className="font-medium">{toast}</span>
-        </div>
-      )}
+    <div className="min-h-screen bg-stone-50 font-sans text-slate-900">
+      <nav className="sticky top-0 z-40 border-b border-slate-200 bg-stone-50/95 shadow-sm backdrop-blur">
+        <div className="mx-auto flex h-20 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
+          <button type="button" onClick={() => navigate('home')} className="flex items-center gap-3 text-left">
+            <span className="flex h-12 w-12 items-center justify-center overflow-hidden rounded-lg bg-slate-950 p-1">
+              <img src="/logo.png" alt="River Karavan logo" className="h-full w-full object-contain" />
+            </span>
+            <span className="leading-tight">
+              <span className="block text-xl font-black uppercase tracking-tight text-slate-950">River Karavan</span>
+            </span>
+          </button>
 
-      {/* NAVBAR (Admin button removed) */}
-      <nav className="bg-slate-900 text-slate-100 sticky top-0 z-40 shadow-lg border-b border-slate-800">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-between h-20">
-            <div className="flex items-center cursor-pointer" onClick={() => navigate('home')}>
-              <div className="h-12 w-12 mr-3 shrink-0 rounded-full bg-white/10 flex items-center justify-center overflow-hidden">
-                <img src="/logo.png" alt="River Karavan logo" className="h-full w-full object-contain" />
-              </div>
-              <span className="font-extrabold text-2xl tracking-tight uppercase">River<span className="text-emerald-500">Karavan</span></span>
-            </div>
-
-            <div className="hidden md:flex items-center space-x-8 font-semibold">
-              <button onClick={() => navigate('home')} className={`hover:text-orange-500 transition-colors ${currentView === 'home' ? 'text-orange-500' : ''}`}>{t.nav.home}</button>
-              <button onClick={() => navigate('mfg')} className={`hover:text-orange-500 transition-colors ${currentView === 'mfg' ? 'text-orange-500' : ''}`}>{t.nav.mfg}</button>
-              <button onClick={() => navigate('catalog')} className={`hover:text-orange-500 transition-colors ${currentView === 'catalog' ? 'text-orange-500' : ''}`}>{t.nav.catalog}</button>
-              <button onClick={() => navigate('store')} className={`hover:text-orange-500 transition-colors ${currentView === 'store' ? 'text-orange-500' : ''}`}>{t.nav.store}</button>
-              <button onClick={() => navigate('faq')} className={`hover:text-orange-500 transition-colors ${currentView === 'faq' ? 'text-orange-500' : ''}`}>{t.nav.faq}</button>
-              <button onClick={() => navigate('registration')} className={`hover:text-orange-500 transition-colors ${currentView === 'registration' ? 'text-orange-500' : ''}`}>{t.nav.registration}</button>
-              <button onClick={() => navigate('contact')} className={`hover:text-orange-500 transition-colors ${currentView === 'contact' ? 'text-orange-500' : ''}`}>{t.nav.contact}</button>
-            </div>
-
-            <div className="flex items-center space-x-4">
-              <button onClick={() => setLang(lang === 'en' ? 'tr' : 'en')} className="flex items-center text-sm font-bold bg-slate-800 px-3 py-1.5 rounded hover:bg-slate-700 transition">
-                <Globe size={16} className="mr-2 text-emerald-500" />
-                {lang.toUpperCase()}
+          <div className="hidden items-center gap-6 text-sm font-bold md:flex">
+            {navItems.map(([view, label]) => (
+              <button
+                key={view}
+                type="button"
+                onClick={() => navigate(view)}
+                className={`transition hover:text-emerald-700 ${currentView === view ? 'text-emerald-700' : 'text-slate-700'}`}
+              >
+                {label}
               </button>
-              <button onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)} className="md:hidden p-2 text-slate-300">
-                {isMobileMenuOpen ? <X size={24} /> : <Menu size={24} />}
-              </button>
+            ))}
+          </div>
+
+          <div className="flex items-center gap-3">
+            <div className="hidden items-center gap-2 md:flex">
+              {socialLinks.map(({ label, href, Icon }) => (
+                <a
+                  key={label}
+                  href={href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex h-10 w-10 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 shadow-sm transition hover:border-emerald-700 hover:text-emerald-700"
+                  aria-label={`River Karavan ${label}`}
+                >
+                  <Icon size={18} />
+                </a>
+              ))}
             </div>
+            <button
+              type="button"
+              onClick={() => setLang((value) => (value === 'tr' ? 'en' : 'tr'))}
+              className="hidden items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-extrabold text-slate-700 shadow-sm transition hover:border-emerald-700 md:flex"
+            >
+              <Globe size={16} />
+              {lang.toUpperCase()}
+            </button>
+            <button type="button" onClick={() => setIsMobileMenuOpen((value) => !value)} className="rounded-lg border border-slate-200 bg-white p-2 md:hidden">
+              {isMobileMenuOpen ? <X size={23} /> : <Menu size={23} />}
+            </button>
           </div>
         </div>
 
         {isMobileMenuOpen && (
-          <div className="md:hidden bg-slate-800 border-t border-slate-700 p-4 space-y-3 font-semibold">
-             <button onClick={() => navigate('home')} className="block w-full text-left py-2 hover:text-orange-500">{t.nav.home}</button>
-             <button onClick={() => navigate('mfg')} className="block w-full text-left py-2 hover:text-orange-500">{t.nav.mfg}</button>
-             <button onClick={() => navigate('catalog')} className="block w-full text-left py-2 hover:text-orange-500">{t.nav.catalog}</button>
-             <button onClick={() => navigate('store')} className="block w-full text-left py-2 hover:text-orange-500">{t.nav.store}</button>
-             <button onClick={() => navigate('faq')} className="block w-full text-left py-2 hover:text-orange-500">{t.nav.faq}</button>
-             <button onClick={() => navigate('registration')} className="block w-full text-left py-2 hover:text-orange-500">{t.nav.registration}</button>
-             <button onClick={() => navigate('contact')} className="block w-full text-left py-2 hover:text-orange-500">{t.nav.contact}</button>
+          <div className="border-t border-slate-200 bg-white px-4 py-4 md:hidden">
+            <div className="space-y-1">
+              {navItems.map(([view, label]) => (
+                <button key={view} type="button" onClick={() => navigate(view)} className="block w-full rounded-lg px-3 py-3 text-left font-bold text-slate-700 hover:bg-slate-50">
+                  {label}
+                </button>
+              ))}
+            </div>
+            <div className="mt-4 grid grid-cols-2 gap-3 border-t border-slate-100 pt-4">
+              {socialLinks.map(({ label, href, Icon }) => (
+                <a
+                  key={label}
+                  href={href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex items-center justify-center gap-2 rounded-lg border border-slate-200 bg-stone-50 px-3 py-3 text-sm font-extrabold text-slate-700 transition hover:border-emerald-700 hover:text-emerald-700"
+                >
+                  <Icon size={18} />
+                  {label}
+                </a>
+              ))}
+            </div>
           </div>
         )}
       </nav>
 
-      {selectedPart && (
-        <div className="fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white w-full max-w-5xl max-h-[92vh] overflow-hidden rounded-2xl shadow-2xl flex flex-col lg:flex-row">
-            <div className="lg:w-3/5 bg-slate-100 p-4 flex flex-col gap-4">
-              <div className="relative h-[360px] lg:h-[520px] bg-white rounded-xl border border-slate-200 flex items-center justify-center p-6">
-                <img src={selectedPartImages[selectedPartImageIndex] || selectedPartImages[0] || selectedPart.image} alt={selectedPart.name} className="max-h-full max-w-full object-contain" />
-                <button onClick={() => setSelectedPart(null)} className="absolute top-3 right-3 bg-slate-900/80 text-white p-2 rounded-lg hover:bg-slate-900">
-                  <X size={20} />
-                </button>
-              </div>
-              {selectedPartImages.length > 1 && (
-                <div className="flex gap-3 overflow-x-auto pb-1">
-                  {selectedPartImages.map((image, index) => (
-                    <button key={`${image.slice(0, 36)}-${index}`} type="button" onClick={() => setSelectedPartImageIndex(index)} className={`h-20 w-24 shrink-0 rounded-lg border-2 bg-white p-1 ${selectedPartImageIndex === index ? 'border-orange-500' : 'border-slate-200 hover:border-slate-400'}`}>
-                      <img src={image} alt="" className="h-full w-full object-contain" />
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-            <div className="lg:w-2/5 p-8 overflow-y-auto">
-              <span className="inline-flex bg-emerald-50 text-emerald-700 text-xs font-bold px-3 py-1.5 rounded-lg mb-4">{selectedPart.category}</span>
-              <h2 className="text-3xl font-extrabold text-slate-900 mb-4">{selectedPart.name}</h2>
-              <p className="text-slate-600 mb-8">River Karavan yedek parca katalog urunu. Detayli fiyat ve stok bilgisi icin iletisime gecebilirsiniz.</p>
-              <div className="flex items-center justify-between border-t border-b border-slate-200 py-5 mb-6">
-                <span className="text-slate-500 font-bold">Fiyat</span>
-                <span className="text-xl font-extrabold text-emerald-700">Teklif Uzerine</span>
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <a href={buildWhatsAppLink(selectedPart.name)} target="_blank" rel="noopener noreferrer" className="bg-slate-900 hover:bg-slate-800 text-white font-bold py-3 rounded-xl flex items-center justify-center gap-2">
-                  <MessageSquare size={18} /> Teklif Al
-                </a>
-              </div>
-            </div>
-          </div>
-        </div>
+      {selectedItem && (
+        <DetailModal
+          item={selectedItem.item}
+          type={selectedItem.type}
+          onClose={() => setSelectedItem(null)}
+        />
       )}
 
-      {/* --- MAIN CONTENT AREA --- */}
-      <main className="flex-grow">
-        
-        {/* --- HOME VIEW --- */}
+      <main>
         {currentView === 'home' && (
-          <div>
-            <div className="relative h-[80vh] flex items-center justify-center overflow-hidden">
-              <div className="absolute inset-0">
-                <img src="https://images.unsplash.com/photo-1523987355523-c7b5b0dd90a7?auto=format&fit=crop&q=80&w=2000" alt="Caravan in nature" className="w-full h-full object-cover" />
-                <div className="absolute inset-0 bg-slate-900 opacity-75"></div>
-              </div>
-              <div className="relative z-10 text-center px-4 max-w-4xl mx-auto">
-                <h1 className="text-5xl md:text-7xl font-extrabold text-white tracking-tight mb-6 leading-tight">{t.hero.title}</h1>
-                <p className="text-xl md:text-2xl text-slate-300 mb-10 font-light">{t.hero.sub}</p>
-                <div className="flex flex-col sm:flex-row justify-center gap-4">
-                  <button onClick={() => navigate('catalog')} className="w-64 h-14 bg-transparent border-2 border-white text-white hover:bg-white hover:text-slate-900 font-bold rounded-lg transition-all flex items-center justify-center text-center shadow-lg shadow-black/30">
-                    {t.hero.cta1} <ChevronRight className="ml-2" />
-                  </button>
-                  <button onClick={() => navigate('store')} className="w-64 h-14 bg-transparent border-2 border-white text-white hover:bg-white hover:text-slate-900 font-bold rounded-lg transition-all flex items-center justify-center text-center shadow-lg shadow-black/30">
-                    {t.hero.cta2}
-                  </button>
-                </div>
-                <div className="mt-4 flex justify-center">
-                  <a
-                    href={`tel:+${normalizePhoneForWhatsApp(siteSettings.whatsappNumber)}`}
-                    className="w-64 h-14 bg-transparent border-2 border-white text-white hover:bg-white hover:text-slate-900 font-bold rounded-lg transition-all flex items-center justify-center text-center shadow-lg shadow-black/30"
-                  >
-                    <Phone size={18} className="mr-2" />
-                    İletişime Geç
-                  </a>
+          <>
+            <section className="relative min-h-[calc(100vh-80px)] overflow-hidden bg-slate-950">
+              <ProductImage src="/production/exterior.jpeg" alt="River Karavan üretim görseli" className="absolute inset-0 h-full w-full object-cover opacity-50" loading="eager" />
+              <div className="absolute inset-0 bg-[linear-gradient(90deg,rgba(2,6,23,0.92),rgba(2,6,23,0.58),rgba(2,6,23,0.2))]" />
+              <div className="relative mx-auto flex min-h-[calc(100vh-80px)] max-w-7xl items-center px-4 py-16 sm:px-6 lg:px-8">
+                <div className="max-w-3xl">
+                  <h1 className="text-5xl font-black tracking-tight text-white md:text-7xl">{t.hero.title}</h1>
+                  <p className="mt-7 max-w-2xl text-xl leading-9 text-slate-100">{t.hero.sub}</p>
+                  <div className="mt-10 flex flex-col gap-3 sm:flex-row">
+                    <button onClick={() => navigate('catalog')} className="inline-flex h-14 items-center justify-center rounded-lg bg-emerald-600 px-6 font-extrabold text-white shadow-xl transition hover:bg-emerald-700">
+                      {t.hero.cta1}
+                      <ChevronRight className="ml-2" size={19} />
+                    </button>
+                    <button onClick={() => navigate('store')} className="inline-flex h-14 items-center justify-center rounded-lg border border-white/60 px-6 font-extrabold text-white transition hover:bg-white hover:text-slate-950">
+                      {t.hero.cta2}
+                    </button>
+                  </div>
                 </div>
               </div>
-            </div>
+            </section>
 
-            <div className="bg-emerald-900 text-white py-16">
-              <div className="max-w-7xl mx-auto px-4 grid grid-cols-1 md:grid-cols-3 gap-8 text-center">
-                <div className="p-8 border border-emerald-700/50 rounded-2xl bg-emerald-800/20 backdrop-blur hover:bg-emerald-800/40 transition">
-                  <Wrench className="mx-auto h-12 w-12 text-orange-500 mb-4" />
-                  <h3 className="text-xl font-bold mb-2">Özel İmalat</h3>
-                  <p className="text-emerald-100/80">Karavanları uzman tesisimizde şasiden başlayarak üretiyoruz.</p>
-                </div>
-                <div className="p-8 border border-emerald-700/50 rounded-2xl bg-emerald-800/20 backdrop-blur hover:bg-emerald-800/40 transition">
-                  <Globe className="mx-auto h-12 w-12 text-orange-500 mb-4" />
-                  <h3 className="text-xl font-bold mb-2">Türkiye Geneli Sevkiyat</h3>
-                  <p className="text-emerald-100/80">Premium parçaları ve karavanları Türkiye'nin her yerine ulaştırıyoruz.</p>
-                </div>
-                <div className="p-8 border border-emerald-700/50 rounded-2xl bg-emerald-800/20 backdrop-blur hover:bg-emerald-800/40 transition">
-                  <Settings className="mx-auto h-12 w-12 text-orange-500 mb-4" />
-                  <h3 className="text-xl font-bold mb-2">OEM Parçalar</h3>
-                  <p className="text-emerald-100/80">Endüstriyel sınıf karavan bileşenlerinde doğrudan tedarikçiyiz.</p>
-                </div>
+            <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
+              <SectionHeading
+                eyebrow="Kurumsal Yaklaşım"
+                title="Karavan üretiminde proje, malzeme ve servis akışı birlikte planlanır."
+                subtitle="River Karavan, özel üretim karavan modelleri ve yedek parça taleplerini atölye tecrübesiyle ele alır; ihtiyaç, kullanım senaryosu ve teslim sonrası destek aynı çizgide değerlendirilir."
+              />
+              <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
+                {[
+                  ['Atölye Standardı', 'Şasi, tesisat ve iç donanım kararları servis erişimi ve uzun ömür dikkate alınarak planlanır.'],
+                  ['Net Ürün Bilgisi', 'Karavan modelleri ve yedek parçalar teknik özellikleriyle incelenebilir, talep süreci hızlıca başlatılabilir.'],
+                  ['Türkiye Geneli Talep', 'Karavan ve parça ihtiyaçları doğrudan teklif akışına yönlendirilir, proje detayları ekip tarafından netleştirilir.']
+                ].map(([title, text]) => (
+                  <div key={title} className="rounded-lg border border-slate-200 bg-white p-7 shadow-sm">
+                    <h3 className="text-xl font-extrabold text-slate-950">{title}</h3>
+                    <p className="mt-3 leading-7 text-slate-600">{text}</p>
+                  </div>
+                ))}
               </div>
-            </div>
-          </div>
+            </section>
+          </>
         )}
 
-        {/* --- MANUFACTURING VIEW --- */}
         {currentView === 'mfg' && (
-          <div className="max-w-7xl mx-auto px-4 py-16">
-            <div className="text-center mb-16">
-              <h1 className="text-4xl md:text-5xl font-extrabold text-slate-900 mb-4">{t.mfg.title}</h1>
-              <p className="text-xl text-slate-600 max-w-3xl mx-auto">{t.mfg.desc} River Karavan’da her proje, atölyeye girmeden önce mühendislik ekibimiz tarafından analiz edilir ve ihtiyaçlarınıza göre konumlandırılır.</p>
+          <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
+            <SectionHeading
+              eyebrow="Üretim Süreci"
+              title="Özel karavan üretiminde proje, imalat ve teslimat çizgisi net tutulur."
+              subtitle="River Karavan projeleri ihtiyaç analizi, teknik yerleşim, endüstriyel imalat ve teslim eğitimi adımlarıyla yürütülür."
+            />
+            <div className="grid grid-cols-1 gap-8 lg:grid-cols-3">
+              {[
+                ['01', 'Keşif ve Teknik Planlama', '/production/exterior.jpeg', 'Kişi sayısı, rota, enerji tüketimi ve araç sınıfına göre teknik ihtiyaç listesi çıkarılır.'],
+                ['02', 'İmalat ve Montaj', '/production/interior-kitchen.jpeg', 'Mobilya, elektrik, su ve gövde uygulamaları servis edilebilir bir düzenle tamamlanır.'],
+                ['03', 'Kontrol ve Teslim', '/production/interior-finish.jpeg', 'Su, elektrik, bağlantı ve kullanım kontrolleri yapılarak teslim eğitimi verilir.']
+              ].map(([step, title, image, text]) => (
+                <article key={step} className="overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm">
+                  <div className="h-64">
+                    <ProductImage src={image} alt={title} className="h-full w-full object-cover" />
+                  </div>
+                  <div className="p-7">
+                    <p className="text-sm font-black uppercase tracking-[0.24em] text-emerald-700">{step}</p>
+                    <h2 className="mt-3 text-2xl font-extrabold text-slate-950">{title}</h2>
+                    <p className="mt-4 leading-7 text-slate-600">{text}</p>
+                  </div>
+                </article>
+              ))}
             </div>
-
-            <div className="space-y-24">
-              <div className="flex flex-col md:flex-row items-center gap-12">
-                <div className="md:w-1/2"><img src="/production/exterior.jpeg" alt="River Karavan dis govde" className="rounded-2xl shadow-2xl w-full aspect-[4/3] object-cover" /></div>
-                <div className="md:w-1/2">
-                  <div className="inline-flex items-center justify-center h-14 w-14 rounded-xl bg-orange-100 text-orange-600 font-extrabold text-2xl mb-6 shadow-sm">1</div>
-                  <h2 className="text-3xl font-bold text-slate-900 mb-4">{t.mfg.step1}</h2>
-                  <p className="text-lg text-slate-600 leading-relaxed">
-                    {t.mfg.step1Desc} Kullanım senaryonuza göre ağırlık merkezi, aks yükleri, oturma ve yatak düzenleri dijital ortamda çözümlenir.
-                    Böylece yola çıkmadan önce güvenlik ve konfor dengesini kağıt üzerinde değil, model üzerinde görmüş olursunuz.
-                  </p>
-                </div>
-              </div>
-              
-              <div className="flex flex-col md:flex-row-reverse items-center gap-12">
-                <div className="md:w-1/2"><img src="/production/interior-kitchen.jpeg" alt="River Karavan mutfak ve ic montaj" className="rounded-2xl shadow-2xl w-full aspect-[4/3] object-cover" /></div>
-                <div className="md:w-1/2">
-                  <div className="inline-flex items-center justify-center h-14 w-14 rounded-xl bg-emerald-100 text-emerald-700 font-extrabold text-2xl mb-6 shadow-sm">2</div>
-                  <h2 className="text-3xl font-bold text-slate-900 mb-4">{t.mfg.step2}</h2>
-                  <p className="text-lg text-slate-600 leading-relaxed">
-                    {t.mfg.step2Desc} Şasi güçlendirmeleri, kabin yapısı, su ve elektrik tesisat güzergâhları uzun yol ve off-road şartları
-                    göz önüne alınarak planlanır; tüm kritik bağlantılar civata ve kaynak kombinasyonlarıyla güvence altına alınır.
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex flex-col md:flex-row items-center gap-12">
-                <div className="md:w-1/2"><img src="/production/interior-finish.jpeg" alt="River Karavan ic bitis detaylari" className="rounded-2xl shadow-2xl w-full aspect-[4/3] object-cover" /></div>
-                <div className="md:w-1/2">
-                  <div className="inline-flex items-center justify-center h-14 w-14 rounded-xl bg-slate-200 text-slate-800 font-extrabold text-2xl mb-6 shadow-sm">3</div>
-                  <h2 className="text-3xl font-bold text-slate-900 mb-4">{t.mfg.step3}</h2>
-                  <p className="text-lg text-slate-600 leading-relaxed">
-                    {t.mfg.step3Desc} Ahşap işçiliği, döşeme ve kaplamalar; bakım ve temizlik kolaylığı dikkate alınarak seçilir.
-                    Son aşamada su testleri, elektrik yük testleri ve iç mekân gürültü/izolasyon kontrolleri yapılır.
-                  </p>
-                </div>
-              </div>
-
-              <div className="bg-white rounded-3xl shadow-xl border border-slate-200 p-8 md:p-10">
-                <h2 className="text-3xl font-extrabold text-slate-900 mb-6">Neden River Karavan Üretimi?</h2>
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-                  <div>
-                    <h3 className="font-bold text-lg text-slate-900 mb-2">Mühendislik Odaklı Yaklaşım</h3>
-                    <p className="text-slate-600 text-sm leading-relaxed">
-                      Her proje; statik hesap, ağırlık dağılımı ve elektrik yükü açısından değerlendirilir.
-                      Böylece uzun yıllar sorunsuz kullanabileceğiniz, güvenli bir alt yapı elde edersiniz.
-                    </p>
+            <div className="mt-10 rounded-lg bg-slate-950 p-8 text-white md:p-10">
+              <div className="grid grid-cols-1 gap-8 md:grid-cols-3">
+                {[
+                  ['Mühendislik', 'Ağırlık dağılımı, enerji ihtiyacı ve tesisat güzergahı proje başında netleştirilir.'],
+                  ['Malzeme', 'Karavan kullanımına uygun marin ve endüstriyel sınıf bileşenler tercih edilir.'],
+                  ['Servis', 'Ürün tesliminden sonra bakım, revizyon ve yedek parça ihtiyaçları desteklenir.']
+                ].map(([title, text]) => (
+                  <div key={title}>
+                    <h3 className="text-xl font-extrabold">{title}</h3>
+                    <p className="mt-3 leading-7 text-slate-300">{text}</p>
                   </div>
-                  <div>
-                    <h3 className="font-bold text-lg text-slate-900 mb-2">Endüstriyel Malzeme Seçimi</h3>
-                    <p className="text-slate-600 text-sm leading-relaxed">
-                      Karavanlarımızda marin ve endüstriyel sınıf bağlantı elemanları, kablolar ve yalıtım malzemeleri tercih ederiz.
-                      Ev tipi ürünlerden kaçınarak titreşim ve nemden etkilenmeyen çözümler kullanırız.
-                    </p>
-                  </div>
-                  <div>
-                    <h3 className="font-bold text-lg text-slate-900 mb-2">Sonrası Destek ve Yedek Parça</h3>
-                    <p className="text-slate-600 text-sm leading-relaxed">
-                      Üretim bittiğinde ilişki bitmez; tüm projeler için uzun vadeli yedek parça ve revizyon desteği sunarız.
-                      İhtiyaç halinde karavanınız yıllar sonra bile atölyemize geri gelebilir.
-                    </p>
-                  </div>
-                </div>
-              </div>
-
-              <div className="bg-slate-900 text-slate-50 rounded-3xl p-8 md:p-10 flex flex-col md:flex-row items-start md:items-center gap-8">
-                <div className="md:w-1/3">
-                  <h2 className="text-2xl md:text-3xl font-extrabold mb-4">Teslimat Süreciniz Nasıl İşliyor?</h2>
-                  <p className="text-slate-200 text-sm leading-relaxed">
-                    İlk telefon görüşmesinden anahtar teslimine kadar net ve şeffaf bir takvimle ilerliyoruz.
-                    Her aşamada görsel ve video ile bilgilendirme yaparak projenizi uzaktan da takip edebilmenizi sağlıyoruz.
-                  </p>
-                </div>
-                <div className="md:w-2/3 grid grid-cols-1 md:grid-cols-3 gap-4">
-                  <div className="bg-slate-800/60 border border-slate-700 rounded-2xl p-4">
-                    <p className="text-xs font-bold uppercase tracking-wider text-emerald-300 mb-1">Adım 1</p>
-                    <h3 className="font-bold mb-2">Keşif & Teklif</h3>
-                    <p className="text-sm text-slate-200">
-                      İhtiyaçlarınızı dinleyip kabaca rota, kişi sayısı ve bütçeye göre size özel bir taslak teklif hazırlıyoruz.
-                    </p>
-                  </div>
-                  <div className="bg-slate-800/60 border border-slate-700 rounded-2xl p-4">
-                    <p className="text-xs font-bold uppercase tracking-wider text-emerald-300 mb-1">Adım 2</p>
-                    <h3 className="font-bold mb-2">Üretim & Raporlama</h3>
-                    <p className="text-sm text-slate-200">
-                      Onaylanan projeyi imalata alıyor, belirli kilometre taşlarında size fotoğraf ve video raporları iletiyoruz.
-                    </p>
-                  </div>
-                  <div className="bg-slate-800/60 border border-slate-700 rounded-2xl p-4">
-                    <p className="text-xs font-bold uppercase tracking-wider text-emerald-300 mb-1">Adım 3</p>
-                    <h3 className="font-bold mb-2">Teslim & Eğitim</h3>
-                    <p className="text-sm text-slate-200">
-                      Karavanı teslim ederken tüm sistemlerin kullanımını detaylıca anlatıyor, ilk yolculuğunuz için pratik tavsiyeler paylaşıyoruz.
-                    </p>
-                  </div>
-                </div>
+                ))}
               </div>
             </div>
-          </div>
+          </section>
         )}
 
-        {/* --- CATALOG VIEW --- */}
         {currentView === 'catalog' && (
-          <div className="bg-slate-100 py-16 min-h-screen">
-            <div className="max-w-7xl mx-auto px-4">
-              <div className="flex flex-col md:flex-row justify-between items-end mb-12 border-b border-slate-300 pb-6">
-                <div>
-                  <h1 className="text-4xl font-extrabold text-slate-900">{t.catalog.title}</h1>
-                  <p className="text-slate-500 mt-2">River Karavan Özel Üretim Serisi</p>
+          <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
+            <div className="flex flex-col justify-between gap-6 border-b border-slate-200 pb-8 md:flex-row md:items-end">
+              <SectionHeading eyebrow="Karavan Portföyü" title={t.catalog.title} subtitle={t.catalog.subtitle} />
+              <div className="flex flex-wrap gap-2">
+                {['all', ...caravanCategories].map((filter) => (
+                  <button
+                    key={filter}
+                    type="button"
+                    onClick={() => setSelectedCaravanType(filter)}
+                    className={`rounded-lg border px-4 py-2 text-sm font-extrabold transition ${selectedCaravanType === filter ? 'border-slate-950 bg-slate-950 text-white' : 'border-slate-200 bg-white text-slate-700 hover:border-emerald-700'}`}
+                  >
+                    {filter === 'all' ? t.catalog.filterAll : filter}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="mt-10 grid grid-cols-1 gap-8 lg:grid-cols-3">
+              {filteredCaravans.map((van) => (
+                <article key={van.id} className="group overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm transition hover:-translate-y-1 hover:shadow-xl">
+                  <button type="button" onClick={() => setSelectedItem({ item: van, type: 'caravan' })} className="block w-full text-left">
+                    <div className="relative h-72 overflow-hidden">
+                      <ProductImage src={van.image} alt={van.name} className="h-full w-full object-cover transition duration-500 group-hover:scale-105" fallbacks={van.images} />
+                      <span className="absolute left-4 top-4 rounded-md bg-emerald-700 px-3 py-1.5 text-xs font-black uppercase tracking-wider text-white">{van.type}</span>
+                    </div>
+                    <div className="p-7">
+                      <h2 className="text-2xl font-extrabold text-slate-950">{van.name}</h2>
+                      <p className="mt-3 min-h-16 leading-7 text-slate-600">{van.tagline}</p>
+                      <div className="mt-6 grid grid-cols-2 gap-3 text-sm">
+                        <div className="rounded-lg bg-stone-50 p-3">
+                          <p className="font-bold text-slate-500">Kapasite</p>
+                          <p className="mt-1 font-extrabold text-slate-950">{van.capacity}</p>
+                        </div>
+                        <div className="rounded-lg bg-stone-50 p-3">
+                          <p className="font-bold text-slate-500">Teslim</p>
+                          <p className="mt-1 font-extrabold text-slate-950">{van.delivery}</p>
+                        </div>
+                      </div>
+                      <div className="mt-6 flex flex-wrap gap-2">
+                        {van.specs.slice(0, 4).map((spec) => (
+                          <span key={spec} className="rounded-md border border-slate-200 px-3 py-1.5 text-xs font-bold text-slate-700">{spec}</span>
+                        ))}
+                      </div>
+                    </div>
+                  </button>
+                  <div className="border-t border-slate-100 p-5">
+                    <a href={buildWhatsAppLink(van.name)} target="_blank" rel="noopener noreferrer" className="flex items-center justify-center gap-2 rounded-lg bg-slate-950 px-4 py-3 font-extrabold text-white transition hover:bg-slate-800">
+                      Teklif Al
+                      <ChevronRight size={18} />
+                    </a>
+                  </div>
+                </article>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {currentView === 'store' && (
+          <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
+            <SectionHeading eyebrow="Parça Kataloğu" title={t.store.title} subtitle={t.store.subtitle} />
+            <div className="grid grid-cols-1 gap-8 lg:grid-cols-[280px_1fr]">
+              <aside className="h-fit rounded-lg border border-slate-200 bg-white p-5 shadow-sm lg:sticky lg:top-28">
+                <label className="mb-2 block text-sm font-extrabold text-slate-900">{t.store.search}</label>
+                <div className="relative">
+                  <Search className="absolute left-3 top-3.5 text-slate-400" size={18} />
+                  <input
+                    type="text"
+                    value={partSearch}
+                    onChange={(event) => setPartSearch(event.target.value)}
+                    placeholder="Kod, ad veya kategori"
+                    className="w-full rounded-lg border border-slate-200 bg-stone-50 py-3 pl-10 pr-3 text-sm font-semibold outline-none transition focus:border-emerald-700 focus:bg-white"
+                  />
                 </div>
-                <div className="mt-6 md:mt-0 flex flex-wrap gap-2">
-                  {['all', ...caravanTypes].map((filter, i) => (
-                    <button key={i} onClick={() => setSelectedCaravanType(filter)} className={`px-4 py-2 text-sm font-semibold rounded-full border transition-colors shadow-sm ${selectedCaravanType === filter ? 'bg-slate-900 text-white border-slate-900' : 'bg-white border-slate-300 hover:bg-slate-900 hover:text-white'}`}>
-                      {filter === 'all' ? t.catalog.filterAll : filter}
+
+                <p className="mb-3 mt-7 text-sm font-extrabold text-slate-900">{t.store.categories}</p>
+                <div className="space-y-2">
+                  {['all', ...partCategories].map((category) => (
+                    <button
+                      key={category}
+                      type="button"
+                      onClick={() => setSelectedPartCategory(category)}
+                      className={`flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-left text-sm font-bold transition ${selectedPartCategory === category ? 'bg-emerald-50 text-emerald-800' : 'text-slate-600 hover:bg-slate-50'}`}
+                    >
+                      <span>{category === 'all' ? 'Tüm Parçalar' : category}</span>
+                      <ChevronRight size={15} />
                     </button>
                   ))}
                 </div>
-              </div>
+              </aside>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-2 gap-10">
-                {filteredCaravans.map(van => (
-                  <div key={van.id} className="bg-white rounded-2xl shadow-lg overflow-hidden group border border-slate-200 hover:border-orange-500 transition-colors">
-                    <div className="relative h-72 overflow-hidden bg-slate-100 flex items-center justify-center">
-                      <CaravanImageGallery item={van} alt={van.name} />
-                      <div className="absolute top-4 left-4 bg-emerald-600 text-white text-xs font-bold px-3 py-1.5 rounded-lg uppercase tracking-wider shadow-md">
-                        {van.type}
-                      </div>
-                    </div>
-                    <div className="p-8">
-                      <div className="flex justify-between items-start mb-4">
-                        <h3 className="text-2xl font-bold text-slate-900">{van.name}</h3>
-                        <span className="text-xl font-extrabold text-orange-600">Teklif Alın</span>
-                      </div>
-                      <div className="mb-8">
-                        <p className="text-sm text-slate-500 font-bold uppercase tracking-wider mb-3">{t.catalog.specs}</p>
-                        <div className="flex flex-wrap gap-2">
-                          {van.specs && van.specs.map((spec, i) => (
-                            <span key={i} className="bg-slate-100 border border-slate-200 text-slate-700 text-xs font-semibold px-3 py-1.5 rounded-lg">{spec}</span>
-                          ))}
-                        </div>
-                      </div>
-                      <a
-                        href={buildWhatsAppLink(van.name)}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="w-full bg-slate-900 hover:bg-slate-800 text-white font-bold py-4 rounded-xl transition-colors flex justify-center items-center shadow-md"
-                      >
-                        Teklif Al <ChevronRight size={18} className="ml-2" />
-                      </a>
-                    </div>
-                  </div>
-                ))}
-                {filteredCaravans.length === 0 && (
-                  <div className="col-span-1 md:col-span-2 text-center py-20 text-slate-500 bg-white rounded-2xl border border-slate-200">
-                     <Package size={48} className="mx-auto mb-4 opacity-30" />
-                     <p className="text-xl font-semibold">Şu anda listelenecek karavan bulunmuyor.</p>
-                  </div>
-                )}
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* --- STORE VIEW --- */}
-        {currentView === 'store' && (
-          <div className="max-w-7xl mx-auto px-4 py-16 flex flex-col lg:flex-row gap-10">
-            <div className="lg:w-1/4">
-              <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 sticky top-28">
-                <h2 className="text-xl font-bold text-slate-900 mb-6">{t.store.search}</h2>
-                <div className="relative mb-8">
-                  <input type="text" value={partSearch} onChange={(e) => setPartSearch(e.target.value)} placeholder="Parca adi veya kategori" className="w-full pl-10 pr-4 py-3 border border-slate-300 rounded-xl focus:ring-2 focus:ring-emerald-500 outline-none" />
-                  <Search className="absolute left-3 top-3.5 text-slate-400" size={18} />
+              <div>
+                <div className="mb-5 flex items-center justify-between">
+                  <p className="text-sm font-bold text-slate-500">{filteredParts.length} / {parts.length} ürün gösteriliyor</p>
                 </div>
-                
-                <h2 className="text-xl font-bold text-slate-900 mb-4 flex items-center gap-2"><Filter size={18} className="text-emerald-600" /> {t.store.categories}</h2>
-                <ul className="space-y-2 font-medium text-slate-600">
-                  {['all', ...partCategories].map(cat => (
-                    <li key={cat}>
-                      <button type="button" onClick={() => setSelectedPartCategory(cat)} className={`w-full flex items-center justify-between p-2 rounded-lg transition text-left ${selectedPartCategory === cat ? 'bg-emerald-50 text-emerald-700 font-bold' : 'hover:bg-slate-50 hover:text-emerald-600'}`}>
-                        <span>{cat === 'all' ? 'Tum Parcalar' : cat}</span>
-                        <ChevronRight size={14} />
+                <div className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3">
+                  {filteredParts.map((part) => (
+                    <article key={part.id} className="overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm transition hover:-translate-y-1 hover:shadow-xl">
+                      <button type="button" onClick={() => setSelectedItem({ item: part, type: 'part' })} className="block w-full text-left">
+                        <div className="relative h-52 bg-stone-100">
+                          <ProductImage src={part.image} alt={part.name} className="h-full w-full object-cover" fallbacks={part.images} />
+                          <span className="absolute left-3 top-3 rounded-md bg-slate-950/85 px-2.5 py-1 text-xs font-bold text-white">{part.category}</span>
+                        </div>
+                        <div className="p-6">
+                          <p className="mb-2 text-xs font-black uppercase tracking-[0.2em] text-emerald-700">{part.code}</p>
+                          <h2 className="text-xl font-extrabold leading-snug text-slate-950">{part.name}</h2>
+                          <p className="mt-3 min-h-20 text-sm leading-6 text-slate-600">{part.summary}</p>
+                          <div className="mt-5 flex flex-wrap gap-2">
+                            {part.specs.slice(0, 3).map((spec) => (
+                              <span key={spec} className="rounded-md bg-stone-100 px-2.5 py-1.5 text-xs font-bold text-slate-700">{spec}</span>
+                            ))}
+                          </div>
+                        </div>
                       </button>
-                    </li>
-                  ))}
-                </ul>
-                {(partSearch || selectedPartCategory !== 'all') && (
-                  <button type="button" onClick={() => { setPartSearch(''); setSelectedPartCategory('all'); }} className="mt-6 w-full text-sm font-bold text-slate-600 hover:text-slate-900 border border-slate-200 rounded-lg py-2">
-                    Filtreleri temizle
-                  </button>
-                )}
-              </div>
-            </div>
-
-            <div className="lg:w-3/4">
-              <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3 mb-8">
-                <h1 className="text-3xl font-extrabold text-slate-900">{t.store.title}</h1>
-                <span className="text-sm font-bold text-slate-500">{filteredParts.length} / {partsList.length} urun</span>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-                {filteredParts.map(part => {
-                  const partImages = getItemImages(part);
-                  return (
-                  <div key={part.id} onClick={() => openPartDetails(part)} className="bg-white rounded-2xl shadow-sm hover:shadow-xl transition-shadow border border-slate-200 overflow-hidden flex flex-col cursor-pointer">
-                    <div className="h-56 bg-slate-100 relative flex items-center justify-center p-4">
-                       <img src={partImages[0] || part.image} alt={part.name} className="max-w-full max-h-full object-contain mix-blend-multiply" />
-                       <span className="absolute top-3 left-3 bg-slate-900/80 backdrop-blur text-white text-xs px-2.5 py-1 rounded-lg font-semibold">{part.category}</span>
-                       {partImages.length > 1 && <span className="absolute bottom-3 right-3 bg-white/90 text-slate-900 text-xs px-2.5 py-1 rounded-lg font-bold shadow">{partImages.length} gorsel</span>}
-                    </div>
-                    <div className="p-6 flex-1 flex flex-col">
-                      <h3 className="font-bold text-lg text-slate-900 mb-2 flex-1 leading-snug">{part.name}</h3>
-                      <div className="flex items-center justify-between mt-6 pt-4 border-t border-slate-100 gap-3">
-                        <span className="text-sm font-bold text-slate-500">Fiyat bilgisi icin teklif aliniz</span>
-                        <a
-                          href={buildWhatsAppLink(part.name)}
-                          onClick={(e) => e.stopPropagation()}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="bg-slate-900 hover:bg-slate-800 text-white text-sm font-bold py-2.5 px-4 rounded-lg"
-                        >
+                      <div className="flex items-center justify-between border-t border-slate-100 p-5">
+                        <span className="text-sm font-extrabold text-slate-600">{part.priceLabel}</span>
+                        <a href={buildWhatsAppLink(part.name)} onClick={(event) => event.stopPropagation()} target="_blank" rel="noopener noreferrer" className="rounded-lg bg-slate-950 px-4 py-2.5 text-sm font-extrabold text-white transition hover:bg-slate-800">
                           Teklif Al
                         </a>
                       </div>
-                    </div>
-                  </div>
-                )})}
-                 {filteredParts.length === 0 && (
-                  <div className="col-span-1 sm:col-span-2 lg:col-span-3 text-center py-20 text-slate-500 bg-white rounded-2xl border border-slate-200">
-                     <Package size={48} className="mx-auto mb-4 opacity-30" />
-                     <p className="text-xl font-semibold">Şu anda yedek parça bulunmuyor.</p>
+                    </article>
+                  ))}
+                </div>
+                {filteredParts.length === 0 && (
+                  <div className="rounded-lg border border-slate-200 bg-white p-12 text-center text-slate-500">
+                    <Package className="mx-auto mb-4 h-12 w-12 opacity-35" />
+                    <p className="text-lg font-bold">Arama kriterlerine uygun ürün bulunamadı.</p>
                   </div>
                 )}
               </div>
             </div>
-          </div>
+          </section>
         )}
 
-        {/* --- CONTACT VIEW --- */}
         {currentView === 'contact' && (
-          <div className="max-w-7xl mx-auto px-4 py-16">
-            <h1 className="text-4xl font-extrabold text-slate-900 mb-12 text-center">{t.contact.title}</h1>
-            
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-12">
-              <div className="bg-white p-8 md:p-10 rounded-3xl shadow-xl border border-slate-200">
-                <form className="space-y-6" onSubmit={(e) => { e.preventDefault(); showToast('Inquiry Sent Successfully!'); }}>
-                  <div>
-                    <label className="block text-sm font-bold text-slate-700 mb-2">{t.contact.name}</label>
-                    <input type="text" required className="w-full px-5 py-4 border border-slate-300 rounded-xl focus:ring-2 focus:ring-emerald-500 outline-none transition bg-slate-50 focus:bg-white" />
-                  </div>
-                  <div>
-                    <label className="block text-sm font-bold text-slate-700 mb-2">{t.contact.email}</label>
-                    <input type="email" required className="w-full px-5 py-4 border border-slate-300 rounded-xl focus:ring-2 focus:ring-emerald-500 outline-none transition bg-slate-50 focus:bg-white" />
-                  </div>
-                  <div>
-                    <label className="block text-sm font-bold text-slate-700 mb-2">{t.contact.message}</label>
-                    <textarea required rows="5" className="w-full px-5 py-4 border border-slate-300 rounded-xl focus:ring-2 focus:ring-emerald-500 outline-none transition bg-slate-50 focus:bg-white"></textarea>
-                  </div>
-                  <button type="submit" className="w-full bg-slate-900 hover:bg-slate-800 text-white font-bold py-4 rounded-xl transition-colors text-lg shadow-lg">
-                    {t.contact.send}
-                  </button>
-                </form>
+          <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
+            <SectionHeading
+              eyebrow="İletişim"
+              title="Teklif, üretim ve servis talepleri için doğrudan iletişim."
+              subtitle="Ürün kartlarından teklif alabilir veya aşağıdaki iletişim kanallarından River Karavan ekibine ulaşabilirsiniz."
+            />
+            <div className="grid grid-cols-1 gap-8 lg:grid-cols-2">
+              <div className="rounded-lg border border-slate-200 bg-white p-8 shadow-sm">
+                <div className="space-y-6">
+                  {[
+                    [MapPin, 'Adres', 'Fevzi Çakmak Mahallesi Gülistan Caddesi, Atiker 3 Sanayi Sitesi 3. Blok 21/M, 42060 Karatay/Konya'],
+                    [Phone, 'Telefon', '+90 539 596 21 26 | +90 501 138 91 26 | 0850 242 04 20'],
+                    [Mail, 'E-posta', 'iletisim@riverkaravan.com']
+                  ].map(([Icon, label, value]) => (
+                    <div key={label} className="flex gap-4">
+                      <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-800">
+                        <Icon size={22} />
+                      </span>
+                      <div>
+                        <p className="font-extrabold text-slate-950">{label}</p>
+                        <p className="mt-1 leading-7 text-slate-600">{value}</p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+                <a href={buildWhatsAppLink('River Karavan')} target="_blank" rel="noopener noreferrer" className="mt-8 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-emerald-700 px-5 py-4 font-extrabold text-white transition hover:bg-emerald-800">
+                  <WhatsAppIcon size={20} />
+                  WhatsApp ile Görüş
+                </a>
+                <div className="mt-3 grid grid-cols-2 gap-3">
+                  {socialLinks.map(({ label, href, Icon }) => (
+                    <a
+                      key={label}
+                      href={href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center justify-center gap-2 rounded-lg border border-slate-200 bg-stone-50 px-4 py-3 text-sm font-extrabold text-slate-700 transition hover:border-emerald-700 hover:bg-white hover:text-emerald-700"
+                    >
+                      <Icon size={18} />
+                      {label}
+                    </a>
+                  ))}
+                </div>
               </div>
-
-              <div className="space-y-8">
-                <div className="bg-slate-900 text-white p-8 md:p-10 rounded-3xl shadow-xl relative overflow-hidden">
-                  <div className="absolute top-0 right-0 p-8 opacity-10"><Wrench size={100} /></div>
-                  <h3 className="text-2xl font-bold mb-8 relative z-10">Headquarters</h3>
-                  <div className="space-y-6 relative z-10">
-                    <div className="flex items-start">
-                      <div className="bg-slate-800 p-3 rounded-xl mr-5"><MapPin className="text-orange-500" size={24} /></div>
-                      <p className="text-lg text-slate-300 mt-1">
-                        Fevzi Çakmak Mahallesi Gülistan Caddesi, Atiker 3 Sanayi Sitesi 3. Blok 21/M,
-                        42060 Karatay/Konya – River Karavan
-                      </p>
-                    </div>
-                    <div className="flex items-center">
-                      <div className="bg-slate-800 p-3 rounded-xl mr-5"><Phone className="text-orange-500" size={24} /></div>
-                      <div className="text-lg text-slate-300 font-medium space-y-1">
-                        <p>GSM 1: +90 539 596 21 26</p>
-                        <p>GSM 2: +90 501 138 91 26</p>
-                        <p>Sabit Hat: 0850 242 04 20</p>
-                      </div>
-                    </div>
-                    <div className="flex items-center">
-                      <div className="bg-slate-800 p-3 rounded-xl mr-5"><Mail className="text-orange-500" size={24} /></div>
-                      <p className="text-lg text-slate-300">iletisim@riverkaravan.com</p>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="h-64 bg-slate-200 rounded-3xl overflow-hidden relative border border-slate-300 shadow-md">
-                   <img src="https://images.unsplash.com/photo-1524661135-423995f22d0b?auto=format&fit=crop&q=80&w=800" alt="Map Location" className="w-full h-full object-cover opacity-60 mix-blend-multiply" />
-                   <div className="absolute inset-0 flex items-center justify-center">
-                      <div className="bg-slate-900 text-white px-6 py-3 rounded-xl shadow-2xl font-bold flex items-center gap-3">
-                        <MapPin size={20} className="text-emerald-400" />
-                        River Karavan HQ
-                      </div>
-                   </div>
-                </div>
+              <div className="overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm">
+                <ProductImage src="/production/exterior.jpeg" alt="River Karavan Konya üretim" className="h-full min-h-[360px] w-full object-cover" />
               </div>
             </div>
-          </div>
+          </section>
         )}
 
-        {/* --- FAQ / SSS VIEW --- */}
         {currentView === 'faq' && (
-          <div className="max-w-5xl mx-auto px-4 py-16">
-            <div className="text-center mb-10">
-              <h1 className="text-4xl font-extrabold text-slate-900 mb-4">{t.faq.title}</h1>
-              <p className="text-slate-600 max-w-2xl mx-auto text-base md:text-lg">{t.faq.intro}</p>
-            </div>
-
+          <section className="mx-auto max-w-5xl px-4 py-16 sm:px-6 lg:px-8">
+            <SectionHeading
+              eyebrow="SSS"
+              title="Sık sorulan sorular"
+              subtitle="Üretim, teslimat, ürün kataloğu ve teklif akışıyla ilgili temel bilgiler."
+            />
             <div className="space-y-4">
               {[
-                { q: t.faq.q1, a: t.faq.a1 },
-                { q: t.faq.q2, a: t.faq.a2 },
-                { q: t.faq.q3, a: t.faq.a3 },
-                { q: t.faq.q4, a: t.faq.a4 },
-                { q: t.faq.q5, a: t.faq.a5 }
-              ].map((item, index) => (
-                <div
-                  key={index}
-                  className="bg-white rounded-2xl border border-slate-200 shadow-sm hover:shadow-md transition-shadow"
-                >
-                  <div className="px-5 py-4 border-b border-slate-100">
-                    <p className="font-semibold text-slate-900">{item.q}</p>
-                  </div>
-                  <div className="px-5 py-4">
-                    <p className="text-sm md:text-base text-slate-600 leading-relaxed">{item.a}</p>
-                  </div>
-                </div>
+                ['Ürün bilgileri nasıl güncel tutuluyor?', 'Karavan ve yedek parça listeleri teknik özellikler, görseller ve teklif yönlendirmeleriyle birlikte düzenli olarak güncellenir.'],
+                ['Fiyatlar neden teklif üzerine?', 'Karavan projeleri ve bazı parçalar ölçü, montaj, stok ve teslimat koşullarına göre değiştiği için net fiyat teklif aşamasında hazırlanır.'],
+                ['Kendi aracımla dönüşüm yaptırabilir miyim?', 'Evet. Araç teknik uygunluk açısından değerlendirilir ve kullanılabilir dönüşüm paketi proje bazında hazırlanır.'],
+                ['Türkiye geneli destek var mı?', 'Karavan teslimatı, yedek parça sevkiyatı ve servis yönlendirmeleri Türkiye genelinde planlanabilir.']
+              ].map(([question, answer]) => (
+                <article key={question} className="rounded-lg border border-slate-200 bg-white p-6 shadow-sm">
+                  <h2 className="text-lg font-extrabold text-slate-950">{question}</h2>
+                  <p className="mt-3 leading-7 text-slate-600">{answer}</p>
+                </article>
               ))}
             </div>
-
-            <div className="mt-10 text-center text-sm text-slate-500">
-              {lang === 'tr'
-                ? 'Listede yer almayan tüm sorularınız için iletişim formundan veya WhatsApp hattımızdan bize ulaşabilirsiniz.'
-                : 'If you cannot find your question here, feel free to reach us via the contact form or WhatsApp.'}
-            </div>
-          </div>
+          </section>
         )}
 
         {currentView === 'registration' && (
-          <div className="min-h-[calc(100vh-160px)] bg-slate-100 flex items-center justify-center px-4 py-10">
-            <div className="w-full max-w-6xl bg-white rounded-2xl border border-slate-200 shadow-xl p-4 md:p-6">
-              <img
-                src="/river%20karavan.marka-tescil-.png"
-                alt="River Karavan marka tescil belgesi"
-                className="w-full h-auto object-contain rounded-xl"
-              />
+          <section className="mx-auto max-w-6xl px-4 py-16 sm:px-6 lg:px-8">
+            <SectionHeading eyebrow="Marka Tescil" title="River Karavan marka tescil belgesi" subtitle="Kurumsal güven ve marka varlığı için tescil belgesi site içinde erişilebilir tutuldu." />
+            <div className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
+              <img src="/river%20karavan.marka-tescil-.png" alt="River Karavan marka tescil belgesi" className="h-auto w-full rounded-md object-contain" />
             </div>
-          </div>
+          </section>
         )}
       </main>
 
-      {/* --- FOOTER --- */}
-      <footer className="bg-slate-950 text-slate-400 py-16 border-t border-slate-900">
-        <div className="max-w-7xl mx-auto px-4 grid grid-cols-1 md:grid-cols-4 gap-12">
-            <div>
-              <div className="flex items-center mb-6">
-                <div className="h-12 w-12 mr-3 shrink-0 rounded-full bg-white/10 flex items-center justify-center overflow-hidden">
-                  <img src="/logo.png" alt="River Karavan logo" className="h-full w-full object-contain" />
-                </div>
-                <span className="font-extrabold text-2xl text-slate-100 uppercase tracking-tight">River<span className="text-emerald-500">Karavan</span></span>
-              </div>
-            <p className="text-sm leading-relaxed">Endüstriyel sınıf karavan üretimi ve premium yedek parça e-ticareti.</p>
+      <footer className="border-t border-slate-900 bg-slate-950 py-14 text-slate-300">
+        <div className="mx-auto grid max-w-7xl grid-cols-1 gap-10 px-4 sm:px-6 md:grid-cols-4 lg:px-8">
+          <div>
+            <div className="mb-5 flex items-center gap-3">
+              <span className="flex h-11 w-11 items-center justify-center overflow-hidden rounded-lg bg-white/10 p-1">
+                <img src="/logo.png" alt="River Karavan logo" className="h-full w-full object-contain" />
+              </span>
+              <span className="text-xl font-black uppercase text-white">River Karavan</span>
+            </div>
+            <p className="text-sm leading-7 text-slate-400">Özel karavan üretimi, dönüşüm projeleri ve profesyonel yedek parça kataloğu.</p>
           </div>
           <div>
-            <h4 className="text-slate-100 font-bold mb-6 uppercase tracking-wider text-sm">Kurumsal</h4>
-            <ul className="space-y-3 text-sm">
-              <li><button onClick={() => navigate('home')} className="hover:text-emerald-400 transition">Ana Sayfa</button></li>
-              <li><button onClick={() => navigate('mfg')} className="hover:text-emerald-400 transition">Üretim</button></li>
-              <li><button onClick={() => navigate('registration')} className="hover:text-emerald-400 transition">Marka Tescil</button></li>
-              <li><button onClick={() => navigate('contact')} className="hover:text-emerald-400 transition">İletişim</button></li>
-            </ul>
+            <h3 className="mb-4 text-sm font-black uppercase tracking-wider text-white">Kurumsal</h3>
+            <div className="space-y-3 text-sm">
+              <button onClick={() => navigate('mfg')} className="block hover:text-emerald-300">Üretim</button>
+              <button onClick={() => navigate('registration')} className="block hover:text-emerald-300">Marka Tescil</button>
+              <button onClick={() => navigate('contact')} className="block hover:text-emerald-300">İletişim</button>
+            </div>
           </div>
           <div>
-            <h4 className="text-slate-100 font-bold mb-6 uppercase tracking-wider text-sm">Mağaza</h4>
-            <ul className="space-y-3 text-sm">
-              <li><button onClick={() => navigate('catalog')} className="hover:text-emerald-400 transition">Karavanlar</button></li>
-              <li><button onClick={() => navigate('store')} className="hover:text-emerald-400 transition">Yedek Parça</button></li>
-              <li><button className="hover:text-emerald-400 transition">Kargo Politikası</button></li>
-            </ul>
+            <h3 className="mb-4 text-sm font-black uppercase tracking-wider text-white">Katalog</h3>
+            <div className="space-y-3 text-sm">
+              <button onClick={() => navigate('catalog')} className="block hover:text-emerald-300">Karavanlar</button>
+              <button onClick={() => navigate('store')} className="block hover:text-emerald-300">Yedek Parçalar</button>
+              <button onClick={() => navigate('faq')} className="block hover:text-emerald-300">SSS</button>
+            </div>
           </div>
           <div>
-            <h4 className="text-slate-100 font-bold mb-6 uppercase tracking-wider text-sm">Bülten</h4>
-            <div className="flex">
-              <input type="email" placeholder="E-posta adresi" className="bg-slate-900 border border-slate-800 px-4 py-3 w-full rounded-l-xl outline-none focus:border-emerald-500 text-slate-200 transition" />
-              <button className="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-3 rounded-r-xl font-bold transition-colors">
-                <ChevronRight size={20} />
-              </button>
+            <h3 className="mb-4 text-sm font-black uppercase tracking-wider text-white">Teklif Akışı</h3>
+            <p className="text-sm leading-7 text-slate-400">Karavan ve yedek parça talepleri ürün detaylarından doğrudan iletişim kanalına yönlendirilir.</p>
+            <div className="mt-5 flex gap-3">
+              {socialLinks.map(({ label, href, Icon }) => (
+                <a
+                  key={label}
+                  href={href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex h-10 w-10 items-center justify-center rounded-lg bg-white/10 text-white transition hover:bg-emerald-600"
+                  aria-label={`River Karavan ${label}`}
+                >
+                  <Icon size={18} />
+                </a>
+              ))}
             </div>
           </div>
         </div>
-        <div className="max-w-7xl mx-auto px-4 mt-16 pt-8 border-t border-slate-900 text-sm text-center">
+        <div className="mx-auto mt-12 max-w-7xl border-t border-slate-800 px-4 pt-6 text-center text-sm text-slate-500 sm:px-6 lg:px-8">
           &copy; 2021 River Karavan. Tüm hakları saklıdır.
         </div>
       </footer>
 
-      {/* --- FLOATING CONTACT BUTTONS --- */}
-      <div className="fixed bottom-6 right-6 z-50 flex items-center gap-3">
-        <a
-          href={`tel:+${normalizePhoneForWhatsApp(siteSettings.whatsappNumber)}`}
-          className="bg-slate-900 text-white px-4 py-3 rounded-full shadow-2xl hover:bg-slate-800 transition-all transform hover:scale-105 flex items-center justify-center gap-2"
-          aria-label="Hemen Ara"
-        >
+      <div className="fixed bottom-6 right-6 z-40 flex items-center gap-3">
+        <a href={`tel:+${normalizePhoneForWhatsApp(siteSettings.whatsappNumber)}`} className="flex items-center justify-center gap-2 rounded-full bg-slate-950 px-4 py-3 font-extrabold text-white shadow-2xl transition hover:bg-slate-800" aria-label="Hemen ara">
           <Phone size={18} />
-          <span className="text-sm font-bold">Ara</span>
+          <span className="text-sm">Ara</span>
         </a>
-        <a
-          href={buildWhatsAppLink('River Karavan urunleri')}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="bg-[#25D366] text-white p-4 rounded-full shadow-2xl hover:bg-[#128C7E] transition-all transform hover:scale-110 flex items-center justify-center"
-          aria-label="WhatsApp Iletisim"
-        >
-          <MessageSquare size={28} />
+        {socialLinks.map(({ label, href, Icon }) => (
+          <a
+            key={label}
+            href={href}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="hidden h-12 w-12 items-center justify-center rounded-full bg-white text-slate-800 shadow-2xl ring-1 ring-slate-200 transition hover:text-emerald-700 sm:flex"
+            aria-label={`River Karavan ${label}`}
+          >
+            <Icon size={22} />
+          </a>
+        ))}
+        <a href={buildWhatsAppLink('River Karavan ürünleri')} target="_blank" rel="noopener noreferrer" className="flex h-16 w-16 items-center justify-center rounded-full bg-[#1f9d55] text-white shadow-[0_18px_40px_rgba(15,118,67,0.35)] ring-4 ring-white/90 transition hover:bg-[#168447] focus:outline-none focus:ring-4 focus:ring-emerald-200" aria-label="WhatsApp iletişim">
+          <WhatsAppIcon size={34} />
         </a>
       </div>
     </div>
