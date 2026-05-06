@@ -23,7 +23,8 @@ const firebaseConfig = {
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getFirestore(app);
-const appId = typeof __app_id !== 'undefined' ? __app_id : 'river-karavan-app';
+const appId = import.meta.env.VITE_APP_ID
+  || (typeof __app_id !== 'undefined' ? __app_id : 'river-karavan-app');
 const adminUids = (import.meta.env.VITE_ADMIN_UIDS || '')
   .split(',')
   .map((uid) => uid.trim())
