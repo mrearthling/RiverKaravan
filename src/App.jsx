@@ -7,7 +7,7 @@ import {
 } from 'lucide-react';
 import { initializeApp } from 'firebase/app';
 import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from 'firebase/auth';
-import { getFirestore, collection, doc, setDoc, deleteDoc, onSnapshot } from 'firebase/firestore';
+import { getFirestore, collection, doc, setDoc, deleteDoc, onSnapshot, getDocs } from 'firebase/firestore';
 
 // --- FIREBASE INITIALIZATION ---
 const firebaseConfig = {
@@ -248,6 +248,7 @@ export default function App() {
   const [selectedPartCategory, setSelectedPartCategory] = useState('all');
   const [selectedPart, setSelectedPart] = useState(null);
   const [selectedPartImageIndex, setSelectedPartImageIndex] = useState(0);
+  const [resolvedAppId, setResolvedAppId] = useState(appId);
 
   // 1. Track authentication state
   useEffect(() => {
@@ -258,7 +259,28 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    const settingsRef = doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'site');
+    const detectDataAppId = async () => {
+      const candidates = [...new Set([appId, 'river-karavan-app', firebaseConfig.appId])].filter(Boolean);
+      for (const candidate of candidates) {
+        try {
+          const snap = await getDocs(collection(db, 'artifacts', candidate, 'public', 'data', 'caravans'));
+          if (!snap.empty) {
+            setResolvedAppId(candidate);
+            return;
+          }
+        } catch {
+          // ignore and continue to next candidate
+        }
+      }
+      setResolvedAppId(appId);
+    };
+    detectDataAppId();
+  }, []);
+
+  const dataAppId = resolvedAppId || appId;
+
+  useEffect(() => {
+    const settingsRef = doc(db, 'artifacts', dataAppId, 'public', 'data', 'settings', 'site');
     const unsubscribeSettings = onSnapshot(settingsRef, (snapshot) => {
       const data = snapshot.exists() ? snapshot.data() : {};
       const nextSettings = {
@@ -269,11 +291,11 @@ export default function App() {
       setSettingsDraft(nextSettings);
     });
     return () => unsubscribeSettings();
-  }, []);
+  }, [dataAppId]);
 
   // 2. Fetch Data from Database Real-time
   useEffect(() => {
-    const caravansRef = collection(db, 'artifacts', appId, 'public', 'data', 'caravans');
+    const caravansRef = collection(db, 'artifacts', dataAppId, 'public', 'data', 'caravans');
     const unsubscribeCaravans = onSnapshot(caravansRef, (snapshot) => {
       if (!snapshot.empty) {
         const data = snapshot.docs
@@ -285,7 +307,7 @@ export default function App() {
       }
     }, (error) => { console.error("Firebase Snapshot Hatası:", error) }); 
 
-    const partsRef = collection(db, 'artifacts', appId, 'public', 'data', 'parts');
+    const partsRef = collection(db, 'artifacts', dataAppId, 'public', 'data', 'parts');
     const unsubscribeParts = onSnapshot(partsRef, (snapshot) => {
       if (!snapshot.empty) {
         const data = snapshot.docs
@@ -297,7 +319,7 @@ export default function App() {
       }
     }, (error) => { console.error("Firebase Snapshot Hatası:", error) }); 
 
-    const caravanCategoriesRef = collection(db, 'artifacts', appId, 'public', 'data', 'caravanCategories');
+    const caravanCategoriesRef = collection(db, 'artifacts', dataAppId, 'public', 'data', 'caravanCategories');
     const unsubscribeCaravanCategories = onSnapshot(caravanCategoriesRef, (snapshot) => {
       if (!snapshot.empty) {
         const data = snapshot.docs
@@ -309,7 +331,7 @@ export default function App() {
       }
     }, (error) => { console.error("Firebase Snapshot Hatası:", error) });
 
-    const partCategoriesRef = collection(db, 'artifacts', appId, 'public', 'data', 'partCategories');
+    const partCategoriesRef = collection(db, 'artifacts', dataAppId, 'public', 'data', 'partCategories');
     const unsubscribePartCategories = onSnapshot(partCategoriesRef, (snapshot) => {
       if (!snapshot.empty) {
         const data = snapshot.docs
@@ -327,7 +349,7 @@ export default function App() {
       unsubscribeCaravanCategories();
       unsubscribePartCategories();
     };
-  }, []);
+  }, [dataAppId]);
 
   // URL Check for /adminpanel
   useEffect(() => {
@@ -398,7 +420,7 @@ export default function App() {
     const specsArray = newCaravan.specs.split(',').map(s => s.trim()).filter(s => s);
     const caravanData = { ...newCaravan, id: newId, image: caravanImages[0], images: caravanImages, price: Number(newCaravan.price), specs: specsArray };
     
-    await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'caravans', newId), caravanData);
+    await setDoc(doc(db, 'artifacts', dataAppId, 'public', 'data', 'caravans', newId), caravanData);
     setNewCaravan({ name: '', type: caravanTypes[0] || defaultCaravanCategories[0], price: '', image: '', images: [], specs: '' });
     setShowFormModal(null);
     showToast(t.admin.actionSuccess);
@@ -407,7 +429,7 @@ export default function App() {
   const handleDeleteCaravan = async (id) => {
     if (!isAdminAuth) return;
     if(window.confirm("Bu ürünü silmek istediğinize emin misiniz?")) {
-      await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'caravans', id.toString()));
+      await deleteDoc(doc(db, 'artifacts', dataAppId, 'public', 'data', 'caravans', id.toString()));
       showToast(t.admin.actionSuccess);
     }
   };
@@ -421,7 +443,7 @@ export default function App() {
     const newId = Date.now().toString();
     const partData = { ...newPart, id: newId, image: partImages[0], images: partImages, price: Number(newPart.price) };
     
-    await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'parts', newId), partData);
+    await setDoc(doc(db, 'artifacts', dataAppId, 'public', 'data', 'parts', newId), partData);
     setNewPart({ name: '', category: partCategories[0] || defaultPartCategories[0], price: '', image: '', images: [] });
     setShowFormModal(null);
     showToast(t.admin.actionSuccess);
@@ -430,7 +452,7 @@ export default function App() {
   const handleDeletePart = async (id) => {
     if (!isAdminAuth) return;
     if(window.confirm("Bu ürünü silmek istediğinize emin misiniz?")) {
-      await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'parts', id.toString()));
+      await deleteDoc(doc(db, 'artifacts', dataAppId, 'public', 'data', 'parts', id.toString()));
       showToast(t.admin.actionSuccess);
     }
   };
@@ -469,7 +491,7 @@ export default function App() {
     const caravanImages = getItemImages(newCaravan);
     const specsArray = newCaravan.specs.split(',').map(s => s.trim()).filter(s => s);
     const caravanData = { ...newCaravan, id: editingCaravanId, image: caravanImages[0], images: caravanImages, price: Number(newCaravan.price), specs: specsArray };
-    await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'caravans', editingCaravanId.toString()), caravanData);
+    await setDoc(doc(db, 'artifacts', dataAppId, 'public', 'data', 'caravans', editingCaravanId.toString()), caravanData);
     setEditingCaravanId(null);
     setNewCaravan({ name: '', type: caravanTypes[0] || defaultCaravanCategories[0], price: '', image: '', images: [], specs: '' });
     setShowFormModal(null);
@@ -483,7 +505,7 @@ export default function App() {
     if (!partImages.length) { alert("Lutfen bir gorsel yukleyin."); return; }
 
     const partData = { ...newPart, id: editingPartId, image: partImages[0], images: partImages, price: Number(newPart.price) };
-    await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'parts', editingPartId.toString()), partData);
+    await setDoc(doc(db, 'artifacts', dataAppId, 'public', 'data', 'parts', editingPartId.toString()), partData);
     setEditingPartId(null);
     setNewPart({ name: '', category: partCategories[0] || defaultPartCategories[0], price: '', image: '', images: [] });
     setShowFormModal(null);
@@ -492,8 +514,8 @@ export default function App() {
 
   const handleSeedData = async () => {
     if (!isAdminAuth) return;
-    initialCaravans.forEach(async (c) => await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'caravans', c.id.toString()), { ...c, images: getItemImages(c) }));
-    initialParts.forEach(async (p) => await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'parts', p.id.toString()), p));
+    initialCaravans.forEach(async (c) => await setDoc(doc(db, 'artifacts', dataAppId, 'public', 'data', 'caravans', c.id.toString()), { ...c, images: getItemImages(c) }));
+    initialParts.forEach(async (p) => await setDoc(doc(db, 'artifacts', dataAppId, 'public', 'data', 'parts', p.id.toString()), p));
     showToast(t.admin.actionSuccess);
   };
 
@@ -516,7 +538,7 @@ export default function App() {
     }
 
     const collectionName = type === 'caravan' ? 'caravanCategories' : 'partCategories';
-    await setDoc(doc(db, 'artifacts', appId, 'public', 'data', collectionName, categoryId), { name });
+    await setDoc(doc(db, 'artifacts', dataAppId, 'public', 'data', collectionName, categoryId), { name });
 
     if (type === 'caravan') setNewCaravanCategoryName('');
     if (type === 'part') setNewPartCategoryName('');
@@ -536,7 +558,7 @@ export default function App() {
     }
 
     const collectionName = type === 'caravan' ? 'caravanCategories' : 'partCategories';
-    await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', collectionName, id));
+    await deleteDoc(doc(db, 'artifacts', dataAppId, 'public', 'data', collectionName, id));
     showToast(t.admin.actionSuccess);
   };
 
@@ -561,7 +583,7 @@ export default function App() {
     }
 
     const collectionName = categoryEditState.type === 'caravan' ? 'caravanCategories' : 'partCategories';
-    await setDoc(doc(db, 'artifacts', appId, 'public', 'data', collectionName, categoryEditState.id), { name: newName });
+    await setDoc(doc(db, 'artifacts', dataAppId, 'public', 'data', collectionName, categoryEditState.id), { name: newName });
 
     const affectedDocs = categoryEditState.type === 'caravan' ? caravansList : partsList;
     const fieldName = categoryEditState.type === 'caravan' ? 'type' : 'category';
@@ -569,7 +591,7 @@ export default function App() {
       affectedDocs
         .filter((item) => item[fieldName] === currentName)
         .map((item) => setDoc(
-          doc(db, 'artifacts', appId, 'public', 'data', categoryEditState.type === 'caravan' ? 'caravans' : 'parts', item.id.toString()),
+          doc(db, 'artifacts', dataAppId, 'public', 'data', categoryEditState.type === 'caravan' ? 'caravans' : 'parts', item.id.toString()),
           { ...item, [fieldName]: newName }
         ))
     );
@@ -605,7 +627,7 @@ export default function App() {
     }
     const cleanedTemplate = settingsDraft.quoteTemplate.trim() || 'Merhaba, {urun} icin fiyat teklifi almak istiyorum.';
     await setDoc(
-      doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'site'),
+      doc(db, 'artifacts', dataAppId, 'public', 'data', 'settings', 'site'),
       { whatsappNumber: cleanedNumber, quoteTemplate: cleanedTemplate }
     );
     showToast('Site ayarlari kaydedildi.');
